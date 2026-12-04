@@ -1,0 +1,17 @@
+[package]
+name = "pemkit"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "First-party Rust PEM (RFC 7468) and private-key container reading and writing (PKCS#8, PKCS#1, SEC1), no I/O and no third-party dependency, built on berkit."
+license = "Apache-2.0"
+readme = "README.md"
+publish = false # remove once the name is confirmed free: python names.py --crates pemkit
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
