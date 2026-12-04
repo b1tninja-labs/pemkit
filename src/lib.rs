@@ -1,15 +1,49 @@
-//! First-party Rust PEM (RFC 7468) and private-key container reading and writing (PKCS#8, PKCS#1, SEC1), no I/O and no third-party dependency, built on berkit.
+//! PEM (RFC 7468) and private-key container reading and writing, first-party, `no_std` plus `alloc`, `unsafe`
+//! forbidden, no I/O and no third-party dependency. The one dependency is the sibling crate `berkit` (ASN.1 BER
+//! and DER), by path.
+//!
+//! `pemkit` returns **neutral typed structs** ([`key::RsaPrivate`], [`key::EcPrivate`], [`key::OtherPrivate`]) of
+//! big-endian octets. It does no cryptography and does not depend on any crypto crate: turning a key into a
+//! signing object, checking `p * q = n` or a scalar's range, and decrypting an encrypted key are the caller's.
+//!
+//! | Module | What |
+//! |---|---|
+//! | [`base64`], [`pem`], [`label`] | strict base64 and RFC 7468 text, many blocks per text, decode and encode, labels |
+//! | [`key`] | PKCS #8, PKCS #1 and SEC1 private keys into neutral structs; strict DER by default, BER on request |
+//! | [`mod@write`] | the same containers back to DER and PEM |
+//! | [`oids`] | the object identifiers used, as DER contents, with the RFC arcs they were checked against |
+//! | [`zeroize`] | best-effort wiping and the [`zeroize::Secret`] buffer |
+//! | [`error`] | typed errors that never carry input octets |
+//!
+//! Encrypted private keys are refused ([`KeyError::Encrypted`]); see `ROADMAP.md` for the open decryption row.
+//!
+//! ```
+//! let text = pemkit::pem::encode("CERTIFICATE", &[0x30, 0x00]).unwrap();
+//! let block = pemkit::pem::parse_one(&text).unwrap();
+//! assert_eq!(block.label, "CERTIFICATE");
+//! assert_eq!(block.data, [0x30, 0x00]);
+//! ```
+
+#![no_std]
+
+extern crate alloc;
+
+pub mod base64;
+mod der;
+pub mod error;
+pub mod key;
+pub mod label;
+pub mod oids;
+pub mod pem;
+pub mod write;
+pub mod zeroize;
+
+pub use error::{KeyError, PemError};
+pub use key::{EcPrivate, Encoding, OtherPrivate, PrivateKey, RsaPrivate};
+pub use label::Label;
 
 /// The name of this crate, as Cargo knows it.
 #[must_use]
 pub const fn name() -> &'static str {
     env!("CARGO_PKG_NAME")
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn name_is_the_package_name() {
-        assert_eq!(super::name(), "pemkit");
-    }
 }

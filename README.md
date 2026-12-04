@@ -1,19 +1,51 @@
 # pemkit
 
-First-party Rust PEM (RFC 7468) and private-key container reading and writing (PKCS#8, PKCS#1, SEC1), no I/O and no third-party dependency, built on berkit.
+First-party Rust PEM (RFC 7468) and private-key container reading and writing, `no_std` plus `alloc`, `unsafe` forbidden, no
+I/O and no third-party dependency. The one dependency is the sibling crate `berkit` (ASN.1 BER and DER) by relative path.
 
-Status: scaffold. Nothing here is implemented beyond `name()`.
+## What it does
 
-## Use
+- Strict base64 and RFC 7468 text: decode and encode, many blocks per text (`pem::parse_all`), a strict mode and a lenient
+  mode for text around the boundaries, labels classified by `Label`. The RFC's own figures decode and re-encode byte for byte.
+- Private key containers into **neutral structs of big-endian octets**: PKCS 8 `PrivateKeyInfo` (RFC 5958), PKCS 1
+  `RSAPrivateKey` (RFC 8017), SEC1 `ECPrivateKey` (RFC 5915): `RsaPrivate`, `EcPrivate`, `OtherPrivate`. Strict DER by
+  default, BER on request (`Encoding::Ber`).
+- Writers for the same containers (DER and PEM), byte-identical to OpenSSL's output for the fixtures.
+- Secret fields wipe on drop (best effort, see `docs/notes/secrets.md`); `Debug` and errors show no key material.
 
-    cargo add pemkit    # after the first publish; the name is not yet reserved
-    cargo run
+```rust
+use pemkit::key::{self, Options};
+
+let text = "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n";
+match key::parse_pem(text, Options::default()) {
+    Ok(pemkit::PrivateKey::Ec(k)) => println!("curve OID octets: {:02x?}", k.curve_oid),
+    Ok(_) | Err(_) => {}
+}
+```
+
+## What it does not do
+
+- **No cryptography** and no dependency on any crypto crate (not on `tlskit`): it does not check that `p * q = n`, that a
+  scalar is in range or that a public point lies on its curve. The consumer turns the neutral struct into a key and checks it.
+- **Encrypted keys are refused** (`KeyError::Encrypted`); PBES2 decryption (RFC 8018) is an open row, as are the legacy
+  `Proc-Type` PEM, the `SubjectPublicKeyInfo` container and the Ed25519 and X25519 keys (`ROADMAP.md`, M5).
+- Not a certificate parser; `CERTIFICATE` blocks are opaque octets.
+- The wipe of secrets is **best effort**, not a guarantee.
+
+## Status
+
+Written 2026-12-04. M0 to M4 of `ROADMAP.md` are built and tested; M5 holds four ignored stubs. The tests were
+mutation-checked (`docs/notes/mutation.md`). `publish = false` until the crate name is confirmed free. Where this crate
+departs from a SHOULD or a MUST in an RFC, the departure is recorded in `docs/notes/pem.md` and `docs/notes/encodings.md`.
 
 ## Develop
 
     cargo fmt --check
     cargo clippy --all-targets -- -D warnings
     cargo test
-    cargo doc --no-deps
+    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+    cargo build
+    cargo +1.85 build
 
-Minimum supported Rust version: 1.85 (see `docs/msrv.md`). Contributing: `CONTRIBUTING.md`.
+`berkit` must be checked out beside this directory (`../berkit`); see `AGENTS.md`. Minimum supported Rust version: 1.85
+(`docs/msrv.md`). Contributing: `CONTRIBUTING.md`.

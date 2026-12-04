@@ -3,7 +3,7 @@ name = "pemkit"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-description = "First-party Rust PEM (RFC 7468) and private-key container reading and writing (PKCS#8, PKCS#1, SEC1), no I/O and no third-party dependency, built on berkit."
+description = "First-party no_std Rust PEM (RFC 7468) and private-key container reading and writing (PKCS#8, PKCS#1, SEC1) returning neutral typed structs, no I/O and no third-party dependency, built on berkit."
 license = "Apache-2.0"
 readme = "README.md"
 publish = false # remove once the name is confirmed free: python names.py --crates pemkit
@@ -15,3 +15,8 @@ missing_docs = "warn"
 [lints.clippy]
 all = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
+
+# First-party sibling path dependency only, no crates.io dependency of any kind: `berkit` is the portfolio's own
+# ASN.1 BER and DER crate, a sibling checkout at ../berkit (see AGENTS.md and docs/notes/dependencies.md).
+[dependencies]
+berkit = { path = "../berkit/crates/berkit" }
