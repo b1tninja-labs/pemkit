@@ -203,6 +203,9 @@ fn writers_refuse_what_cannot_be_encoded() {
         bad(&|k| k.scalar = vec![]),
         bad(&|k| k.public = Some(vec![9; 65])),
         bad(&|k| k.public = Some(vec![])),
+        bad(&|k| k.public = Some(vec![5; 65])),
+        bad(&|k| k.public = Some(vec![1; 65])),
+        bad(&|k| k.public = Some(vec![0; 65])),
     ] {
         assert!(matches!(a, Err(KeyError::Invalid(_))));
         assert!(matches!(b, Err(KeyError::Invalid(_))));

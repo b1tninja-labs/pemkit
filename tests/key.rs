@@ -614,3 +614,62 @@ fn ber_does_not_loosen_what_berkit_refuses_in_both_modes() {
         Err(KeyError::Invalid(_))
     ));
 }
+
+#[test]
+fn attributes_may_appear_once_and_a_v1_public_key_may_not_be_empty() {
+    let rsa_inner = rsa_der(0, &RSA_NUMS);
+    let attr = tlv(0xa0, &[]);
+    // A second attributes field is refused.
+    let two_attrs = [attr.clone(), attr.clone()].concat();
+    assert!(matches!(
+        der_err(&pkcs8_der(1, &alg_rsa(), &rsa_inner, &two_attrs)),
+        KeyError::Invalid(_)
+    ));
+    // A version 1 publicKey whose BIT STRING has no data octets.
+    assert!(matches!(
+        der_err(&pkcs8_der(1, &alg_rsa(), &rsa_inner, &tlv(0x81, &[0]))),
+        KeyError::Invalid(_)
+    ));
+}
+
+#[test]
+fn the_nesting_bound_is_thirty_two_levels() {
+    // A SEQUENCE nested n deep: up to 32 levels berkit reads it and the loader finds a wrong structure; one more
+    // level is berkit's limit error. (der::LIMITS, policy.)
+    let nest = |n: usize| {
+        let mut d = seq(&[]);
+        for _ in 1..n {
+            d = seq(&[&d]);
+        }
+        d
+    };
+    for load in [
+        |d: &[u8]| key::parse_rsa_pkcs1(d, Encoding::Der).map(drop),
+        |d: &[u8]| key::parse_pkcs8(d, Encoding::Der).map(drop),
+    ] {
+        assert!(matches!(load(&nest(31)), Err(KeyError::Invalid(_))));
+        assert!(matches!(load(&nest(32)), Err(KeyError::Invalid(_))));
+        assert!(matches!(load(&nest(33)), Err(KeyError::Der(_))));
+    }
+}
+
+#[test]
+fn modulus_bits_counts_from_the_top_bit() {
+    let with_n = |n: &[u8]| RsaPrivate {
+        n: n.to_vec(),
+        e: vec![],
+        d: vec![],
+        p: vec![],
+        q: vec![],
+        dp: vec![],
+        dq: vec![],
+        qinv: vec![],
+    };
+    assert_eq!(with_n(&[]).modulus_bits(), 0);
+    assert_eq!(with_n(&[0, 0]).modulus_bits(), 0);
+    assert_eq!(with_n(&[0x01]).modulus_bits(), 1);
+    assert_eq!(with_n(&[0x01, 0x00]).modulus_bits(), 9);
+    assert_eq!(with_n(&[0x00, 0x7f]).modulus_bits(), 7);
+    assert_eq!(with_n(&[0x80]).modulus_bits(), 8);
+    assert_eq!(with_n(&[0x00, 0x00, 0x03, 0xff]).modulus_bits(), 10);
+}
