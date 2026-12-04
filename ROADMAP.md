@@ -99,6 +99,14 @@ Each row is a stub. None is started; each says what blocks it.
 | [open] | Parse a SubjectPublicKeyInfo (PUBLIC KEY) into algorithm OID, parameters and key bits, and write it, for RSA and EC. Not started: RFC 5280 section 4.1.2.7 is named by RFC 7468 section 13 but unread, and tlskit-der keeps its own parser until this exists. Depends on: pem::rfc7468_figures_decode_and_re_encode_byte_for_byte. | RFC 7468 §13 (read); RFC 5480 §2.2 (read); RFC 5280 (unread) | `spki::a_subject_public_key_info_parses_and_writes` |
 | [open] | Load and write PKCS 8 keys for Ed25519, Ed448, X25519 and X448 as neutral structs. Not started: the algorithm identifiers and the CurvePrivateKey form are in RFC 8410, whose text is unread. Depends on: key::other_algorithms_come_back_as_pieces. | RFC 8410 (status only) | `curve25519::edwards_and_montgomery_keys_load_and_write` |
 
+### M6 Consumer surface
+
+What a consumer needs to name from berkit without depending on it directly.
+
+| Status | Obligation | Anchor | Test |
+|---|---|---|---|
+| [open] | The berkit types that appear in this crate's public signatures (Error inside KeyError::Der, its ErrorClass, and Mode) are re-exported as pemkit::der::{Error, ErrorClass, Mode} and pemkit::DerError, and are the same types as berkit's, so a consumer needs no direct berkit dependency to match on a KeyError. Depends on: nothing. | `docs/notes/dependencies.md`; `src/der.rs` | `der_reexport::the_reexports_are_berkit_s_own_types` |
+
 ## Open decisions for the owner
 
 - **D1 Decryption (row M5-1).** Options: a path dependency on a first-party crypto sibling (`tlskit` has no PBKDF2 today), or keep `pemkit` decrypt-free and let the consumer decrypt then call `parse_pkcs8`. Today: refused with `KeyError::Encrypted`.
