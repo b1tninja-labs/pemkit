@@ -13,6 +13,7 @@
 //! | [`mod@write`] | the same containers back to DER and PEM |
 //! | [`oids`] | the object identifiers used, as DER contents, with the RFC arcs they were checked against |
 //! | [`zeroize`] | best-effort wiping and the [`zeroize::Secret`] buffer |
+//! | [`der`] | the berkit types in this crate's signatures ([`DerError`], `ErrorClass`, `Mode`), re-exported so a consumer needs no direct berkit dependency |
 //! | [`error`] | typed errors that never carry input octets |
 //!
 //! Encrypted private keys are refused ([`KeyError::Encrypted`]); see `ROADMAP.md` for the open decryption row.
@@ -29,7 +30,7 @@
 extern crate alloc;
 
 pub mod base64;
-mod der;
+pub mod der;
 pub mod error;
 pub mod key;
 pub mod label;
@@ -38,6 +39,7 @@ pub mod pem;
 pub mod write;
 pub mod zeroize;
 
+pub use der::Error as DerError;
 pub use error::{KeyError, PemError};
 pub use key::{EcPrivate, Encoding, OtherPrivate, PrivateKey, RsaPrivate};
 pub use label::Label;

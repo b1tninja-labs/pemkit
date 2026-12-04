@@ -22,7 +22,7 @@ table in the manifest, and the one dependency is the sibling crate `berkit` by p
 | `write` | the same containers back to DER and PEM | `tests/write.rs` |
 | `zeroize` | best-effort wiping, the `Secret` buffer | `tests/noleak.rs` |
 | `error` | `PemError`, `KeyError` | all |
-| `der` (private) | helpers over berkit | via `key` and `write` |
+| `der` | re-exports of the berkit types in public signatures (`Error`, `ErrorClass`, `Mode`); the helpers over berkit in it are `pub(crate)` | `der_reexport` |
 
 The test files `roadmap_rows`, `nostd` and `docs_sync` are the spine; `hostile` holds the sweeps and `noleak` the secrecy
 tests; `encrypted`, `spki` and `curve25519` hold only ignored stubs for open rows; `smoke` is the scaffold's.

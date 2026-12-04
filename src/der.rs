@@ -1,5 +1,16 @@
 //! Thin helpers over berkit's reader and writer. This crate has no ASN.1 parser of its own: framing, lengths,
 //! minimal INTEGERs, BIT STRING and OID content rules all come from berkit, in the mode the caller chose.
+//!
+//! The berkit types that appear in this crate's public signatures are re-exported here ([`Error`], [`ErrorClass`],
+//! [`Mode`]) so a consumer matches on a [`crate::KeyError`] without a direct berkit dependency. They are berkit's
+//! own types, not wrappers:
+//!
+//! ```
+//! use pemkit::{KeyError, key, der::ErrorClass};
+//! let err = key::parse_pkcs8(&[0x30, 0x05, 0x02], pemkit::Encoding::Der).unwrap_err();
+//! let KeyError::Der(e) = err else { panic!() };
+//! assert_eq!(e.class, ErrorClass::Truncated);
+//! ```
 
 use crate::error::KeyError;
 use crate::zeroize::{Secret, zeroize_vec};
@@ -10,6 +21,13 @@ use berkit::oid::ObjectIdentifier;
 use berkit::tag::{Class, Tag};
 use berkit::tlv::{self, Limits, Tlv};
 
+/// berkit's error, the payload of [`crate::KeyError::Der`] and its `class` and `offset` fields: the same type as
+/// `berkit::Error`, from berkit 377f1be. Also named [`crate::DerError`].
+pub use berkit::Error;
+/// The class of a berkit [`Error`] (its `class` field): the same type as `berkit::ErrorClass`, from berkit 377f1be.
+pub use berkit::ErrorClass;
+/// The BER or DER choice berkit takes (`Mode::Der`, `Mode::Ber`): the same type as `berkit::Mode`, from berkit
+/// 377f1be (the sibling checkout this crate was built and tested against).
 pub use berkit::Mode;
 
 /// Nesting and length bounds for everything read here: a PKCS #8 key nests four levels, so 32 is generous, and no

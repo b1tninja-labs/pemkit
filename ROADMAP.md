@@ -105,7 +105,7 @@ What a consumer needs to name from berkit without depending on it directly.
 
 | Status | Obligation | Anchor | Test |
 |---|---|---|---|
-| [open] | The berkit types that appear in this crate's public signatures (Error inside KeyError::Der, its ErrorClass, and Mode) are re-exported as pemkit::der::{Error, ErrorClass, Mode} and pemkit::DerError, and are the same types as berkit's, so a consumer needs no direct berkit dependency to match on a KeyError. Depends on: nothing. | `docs/notes/dependencies.md`; `src/der.rs` | `der_reexport::the_reexports_are_berkit_s_own_types` |
+| [ok] | The berkit types that appear in this crate's public signatures (Error inside KeyError::Der, its ErrorClass, and Mode) are re-exported as pemkit::der::{Error, ErrorClass, Mode} and pemkit::DerError, and are the same types as berkit's, so a consumer needs no direct berkit dependency to match on a KeyError. Depends on: nothing. | `docs/notes/dependencies.md`; `src/der.rs` | `der_reexport::the_reexports_are_berkit_s_own_types`; `der_reexport::a_consumer_can_match_a_key_error_without_naming_berkit` |
 
 ## Open decisions for the owner
 
