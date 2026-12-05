@@ -1,11 +1,11 @@
 # Decryption rows: which primitives they need, and why `pemkit` has none
 
-Recorded 2026-12-04. The two open rows in `ROADMAP.md` M5 (`encrypted::pbes2_decrypts_an_encrypted_pkcs8_key` and
-`encrypted::a_legacy_proc_type_pem_block_is_decrypted`) stay `[open]` with their ignored stubs. **Owner decision recorded for
-this revision (D1 in `ROADMAP.md`): `pemkit` implements no cryptography and depends on no crypto crate** (so not on `tlskit`);
-decryption waits for a first-party crypto sibling or an adapter in the consumer. Today an encrypted key is refused with
-`KeyError::Encrypted`. Nothing below is implemented; it is the list a sibling would have to satisfy, from text read through
-`primarysource` (`docs/sources.md` has the cite labels).
+Recorded 2026-12-04; **superseded 2026-12-05 by the build** (`docs/notes/pemkit-crypt.md`): the two rows were built in the
+separate package `extras/pemkit-crypt`, over tlskit's primitives, and are `[ok]` in ROADMAP M8 (decision D1). The analysis below
+is kept as written: it is why the core itself still implements no cryptography, depends on no crypto crate and returns
+`KeyError::Encrypted`, and it lists what the extra had to provide. Its statement that the legacy derivation is "not in any RFC
+read" still holds: the extra implements it as OpenSSL's format, not as an RFC rule. Text below that says "nothing is
+implemented" describes the core.
 
 ## 1. `ENCRYPTED PRIVATE KEY` (RFC 5958 section 3, RFC 8018)
 

@@ -30,14 +30,15 @@ match key::parse_pem(text, Options::default()) {
 
 - **No cryptography** and no dependency on any crypto crate (not on `tlskit`): it does not check that `p * q = n`, that a
   scalar is in range or that a public point lies on its curve. The consumer turns the neutral struct into a key and checks it.
-- **Encrypted keys are refused** (`KeyError::Encrypted`); PBES2 decryption (RFC 8018) and the legacy `Proc-Type` PEM are
-  open rows that need cryptographic primitives this crate must not contain (`ROADMAP.md` M5, `docs/notes/decryption.md`).
+- **Encrypted keys are refused** (`KeyError::Encrypted`) by this crate, which contains no cryptography. PBES2 decryption (RFC 8018)
+  and the legacy `Proc-Type` PEM are built in the separate package `extras/pemkit-crypt` (`ROADMAP.md` M8, `docs/notes/pemkit-crypt.md`),
+  over tlskit's primitives; it needs `tlskit` checked out beside this repository.
 - Not a certificate parser; `CERTIFICATE` blocks are opaque octets.
 - The wipe of secrets is **best effort**, not a guarantee.
 
 ## Status
 
-Written 2026-12-04. M0 to M4 and M6 to M7 of `ROADMAP.md` are built and tested; M5 holds two ignored stubs (decryption). The tests were
+Written 2026-12-04. M0 to M4 and M6 to M7 of `ROADMAP.md` are built and tested; M5 moved to M8, the decryption extra. The tests were
 mutation-checked (`docs/notes/mutation.md`). `publish = false` until the crate name is confirmed free. Where this crate
 departs from a SHOULD or a MUST in an RFC, the departure is recorded in `docs/notes/pem.md` and `docs/notes/encodings.md`.
 

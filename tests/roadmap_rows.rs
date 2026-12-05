@@ -20,6 +20,12 @@ use std::path::Path;
 
 const ROADMAP: &str = include_str!("../ROADMAP.md");
 
+/// A module written `pemkit-crypt/<file>` in a Test cell is `extras/pemkit-crypt/tests/<file>.rs`: the decryption
+/// extra is a separate package (it needs tlskit, which the core must not name), and its tests live in its own
+/// directory.
+const MEMBER_PREFIX: &str = "pemkit-crypt/";
+const MEMBER_TESTS: &str = "extras/pemkit-crypt/tests";
+
 /// Rows whose Test cell may say `review, no test` instead of naming a test. None.
 const REVIEW_ONLY: &[&str] = &[];
 
@@ -337,11 +343,14 @@ fn read_test_file(
     module: &str,
     cache: &mut BTreeMap<String, Option<String>>,
 ) -> Option<String> {
+    // `pemkit-crypt/<file>` names a test of the extra package, `extras/pemkit-crypt/tests/<file>.rs`.
+    let path = match module.strip_prefix(MEMBER_PREFIX) {
+        Some(file) => root.join(MEMBER_TESTS).join(format!("{file}.rs")),
+        None => root.join("tests").join(format!("{module}.rs")),
+    };
     cache
         .entry(module.to_owned())
-        .or_insert_with(|| {
-            std::fs::read_to_string(root.join("tests").join(format!("{module}.rs"))).ok()
-        })
+        .or_insert_with(|| std::fs::read_to_string(path).ok())
         .clone()
 }
 
@@ -647,6 +656,21 @@ fn dependency_check_rejects_a_forward_edge() {
     assert!(none[0].starts_with("no dependency list"), "{none:?}");
     // The real matrix has none of these.
     assert_eq!(dependency_problems(ROADMAP), Vec::<String>::new());
+}
+
+#[test]
+fn member_qualified_tests_are_read_from_the_extra_package() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut cache = BTreeMap::new();
+    // `pemkit-crypt/<file>` is `extras/pemkit-crypt/tests/<file>.rs`, not `tests/<file>.rs`.
+    let pbes2 = read_test_file(root, "pemkit-crypt/pbes2", &mut cache).expect("pbes2.rs");
+    let f = find_fn(&pbes2, "pbes2_decrypts_an_encrypted_pkcs8_key").expect("the PBES2 test");
+    assert!(f.has_test_attr && !f.ignored);
+    assert!(read_test_file(root, "pemkit-crypt/no_such_file", &mut cache).is_none());
+    // The core has no file of that name, so the unqualified form does not find it.
+    assert!(read_test_file(root, "pbes2", &mut cache).is_none());
+    // A prefix is a prefix of the whole module name, not a substring.
+    assert!(read_test_file(root, "xpemkit-crypt/pbes2", &mut cache).is_none());
 }
 
 #[test]

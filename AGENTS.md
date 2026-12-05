@@ -6,8 +6,8 @@ container (PKCS 8, PKCS 1, SEC1) reading and writing, returning neutral typed st
 precedence over `D:\code\AGENTS.md` for work in this project. Read `docs/layout.md` before adding modules.
 
 Status: PEM, base64, labels, the three key containers, their writers and the hostile-input and no-leak suites are built
-and tested (ROADMAP M0 to M4). Four rows are open stubs (M5): PBES2 decryption, legacy encrypted PEM, `SubjectPublicKeyInfo`,
-the curve25519 keys.
+and tested (ROADMAP M0 to M4), and so are the curve25519 keys, `SubjectPublicKeyInfo` and, as the separate package
+`extras/pemkit-crypt` (M8), PBES2 decryption and legacy encrypted PEM decryption. No row is open.
 
 ## Commands
 
@@ -20,6 +20,15 @@ Run from this directory (or the worktree that holds it), never from `D:\code`:
     cargo build                  # the no_std library build
     cargo +1.85 build            # the MSRV build
 
+The decryption extra is a **separate package** (`extras/pemkit-crypt`, `docs/notes/pemkit-crypt.md`); run its gates from
+`extras/pemkit-crypt`, never from here (the core's `cargo test` does not build it):
+
+    cargo fmt --check
+    cargo clippy --all-targets -- -D warnings
+    cargo test
+    cargo doc --no-deps          # with RUSTDOCFLAGS=-D warnings
+    cargo +1.85 build
+
 ## Sibling checkout
 
 The one dependency is the first-party crate `berkit`, declared as `berkit = { path = "../berkit/crates/berkit" }`. It needs a
@@ -27,10 +36,16 @@ The one dependency is the first-party crate `berkit`, declared as `berkit = { pa
 beside it (a clone of `b1tninja-labs/berkit` or a junction). CI checks `pemkit` and `berkit` out as siblings inside the
 workspace and runs cargo with `working-directory: pemkit` (`docs/notes/dependencies.md`).
 
+The extra also needs **`tlskit` checked out beside this repository** (`D:/code/tlskit`; a worktree needs a `tlskit` directory
+or junction beside it, as for `berkit`). The core does not.
+
 ## Invariants
 
 1. **First-party only (owner, 2026-12-04).** `[dependencies]` and `[dev-dependencies]` hold nothing but `berkit` by path. No
-   crates.io crate, ever. **`pemkit` must not depend on `tlskit`**: it returns neutral structs, `tlskit-der` converts them.
+   crates.io crate, ever. **The `pemkit` core must not depend on `tlskit`**: it returns neutral structs, `tlskit-der` converts them.
+   The one exception is the detached package `extras/pemkit-crypt` (owner decision 2026-12-05, ROADMAP D1): it depends on
+   `pemkit`, `tlskit` and `berkit` by relative path only and has its own empty `[workspace]` table; nothing under `src/` or the
+   root `Cargo.toml` may name it or `tlskit`, and no other package may be added under `extras/` without the owner.
 2. `no_std` plus `alloc`; `unsafe` is forbidden by the lint table in `Cargo.toml` and absent from `src`; do not relax it.
 3. Protocol facts (RFC numbers, section numbers, OIDs, normative wording) come only from the `primarysource` tools
    (`rfc_read` and friends), never from memory. Record every source read, with its cite label, in `docs/sources.md`, and mark

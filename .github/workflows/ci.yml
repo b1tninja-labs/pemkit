@@ -66,3 +66,36 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.85
       - run: cargo build
       - run: cargo test
+  # The decryption extra: a separate package (own empty [workspace] table) that depends on pemkit, tlskit and berkit by
+  # relative path, so the three repositories are checked out side by side. All three are public: no token.
+  extras:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pemkit
+      - uses: actions/checkout@v4
+        with:
+          repository: b1tninja-labs/berkit
+          path: berkit
+      - uses: actions/checkout@v4
+        with:
+          repository: b1tninja-labs/tlskit
+          path: tlskit
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+        working-directory: pemkit/extras/pemkit-crypt
+      - run: cargo clippy --all-targets -- -D warnings
+        working-directory: pemkit/extras/pemkit-crypt
+      - run: cargo test
+        working-directory: pemkit/extras/pemkit-crypt
+      - run: cargo doc --no-deps
+        working-directory: pemkit/extras/pemkit-crypt
+        env:
+          RUSTDOCFLAGS: -D warnings
+      # The declared minimum supported Rust version (the extra's rust-version is the core's).
+      - uses: dtolnay/rust-toolchain@1.85
+      - run: cargo build
+        working-directory: pemkit/extras/pemkit-crypt

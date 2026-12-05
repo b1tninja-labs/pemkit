@@ -1,8 +1,8 @@
 # pemkit: PEM and private-key containers, built from the specifications
 
 Status (2026-12-04): **built** for PEM, base64, labels, PKCS 8 / PKCS 1 / SEC1 reading and writing, hostile-input and
-no-leak suites, the RFC 8410 curve keys and the neutral `SubjectPublicKeyInfo` container (M7); two rows open (`ROADMAP.md`
-M5: decryption, which needs cryptography this crate must not contain). `ROADMAP.md` holds the rows and the open decisions.
+no-leak suites, the RFC 8410 curve keys and the neutral `SubjectPublicKeyInfo` container (M7); decryption (PBES2 and legacy
+encrypted PEM) is built as the separate package `extras/pemkit-crypt` (M8), because it needs cryptography the core must not contain. `ROADMAP.md` holds the rows and the open decisions.
 
 ## The idea
 
@@ -34,12 +34,12 @@ Out, deliberately, with the reason:
 | Not built | Reason |
 |---|---|
 | Cryptography of any kind | no dependency on a crypto crate; the consumer validates arithmetic (`p * q = n`, scalar range, point on curve) |
-| Decryption of encrypted keys | needs PBKDF2, HMAC and a cipher (`ROADMAP.md` M5 and D1); refused with a typed error |
+| Decryption of encrypted keys | not in the core: refused with a typed error; built in `extras/pemkit-crypt` over tlskit (`ROADMAP.md` M8 and D1) |
 | Certificates, CRLs, requests | opaque `Block` octets; `x509read` and `certpath` read them |
 | Coverage-guided fuzzing | no first-party fuzzer; replaced by the exhaustive prefix, bit-flip and shape sweeps (`docs/notes/robustness.md`) |
 
 ## The ladder
 
 M0 spine (matrix check, build constraints, docs sync) to M1 base64, PEM and labels, to M2 the three containers, to M3 writers,
-to M4 robustness and secrets, to M5 the open rows (decryption, legacy encrypted PEM), with M7 holding the `SubjectPublicKeyInfo` container and the curve25519 keys.
+to M4 robustness and secrets, to M5 (its two decryption rows moved to M8, the extra package), with M7 holding the `SubjectPublicKeyInfo` container and the curve25519 keys.
 Dependencies between rows are written in the matrix and checked by `tests/roadmap_rows.rs`.

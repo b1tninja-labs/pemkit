@@ -40,3 +40,34 @@ text, as below.
 RFC examples are not oracles but specification text: `tests/support/mod.rs` holds Figures 6 to 19 of RFC 7468 as
 `rfc_read` returned them; the three figures the RFC prints twice with another label have identical bodies in the copy
 (checked once with a script, and by `pem::rfc7468_figures_decode_and_re_encode_byte_for_byte`).
+
+## The decryption extra (2026-12-05)
+
+Fixtures of `extras/pemkit-crypt/tests/data`, generated in **one session** of the same `openssl.exe` into a scratch directory
+outside the repository (password `pemkit` unless noted; the plaintext keys are the core's `tests/data/p256.pk8.pem`,
+`rsa512.pk1.pem` and `p256.sec1.pem`, which is how the tests know the expected octets). No test runs OpenSSL.
+
+| File | Command |
+|---|---|
+| `p256.enc-aes256-sha256.pem` | `openssl pkcs8 -topk8 -in p256.pk8.pem -v2 aes-256-cbc -v2prf hmacWithSHA256` |
+| `p256.enc-aes192-sha1.pem` | `... -v2 aes-192-cbc -v2prf hmacWithSHA1` (OpenSSL omits the default `prf`, so this is the absent-`prf` case) |
+| `p256.enc-aes128-sha224.pem` | `... -v2 aes-128-cbc -v2prf hmacWithSHA224` |
+| `p256.enc-aes256-sha384.pem` | `... -v2 aes-256-cbc -v2prf hmacWithSHA384 -iter 5000` |
+| `p256.enc-aes128-sha512.pem` | `... -v2 aes-128-cbc -v2prf hmacWithSHA512 -iter 3000` |
+| `p256.enc-des3.pem`, `p256.enc-prf-sha512-256.pem` | `... -v2 des3`; `... -v2 aes-256-cbc -v2prf hmacWithSHA512-256` (both must be refused) |
+| `p256.enc-utf8pw.pem` | `... -v2 aes-256-cbc -v2prf hmacWithSHA256 -passout env:PW` with `PW=pässwörd` (UTF-8) |
+| `genpkey-ec-aes256.pem`, `genpkey-ed25519-aes128.pem` | `openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -aes256 -pass pass:pemkit`; `-algorithm ED25519 -aes128`; fresh keys |
+| `genpkey-ec-aes256.plain.pem`, `genpkey-ed25519-aes128.plain.pem` | `openssl pkey -in <the matching file> -passin pass:pemkit`: the plaintext those two decrypt to |
+| `rsa512.legacy-aes128.pem`, `-aes192.pem`, `-aes256.pem`, `-des3.pem` | `openssl rsa -in rsa512.pk1.pem -aes128` (and `-aes192`, `-aes256`, `-des3`) `-traditional` |
+| `p256.legacy-aes256.pem` | `openssl ec -in p256.sec1.pem -aes256` |
+
+Known answers printed by the same binary: `openssl kdf -keylen 70 -kdfopt digest:<SHA1|SHA224|SHA384|SHA512> -kdfopt pass:password
+-kdfopt salt:salt -kdfopt iter:2 PBKDF2` (the SHA-1 line begins with RFC 6070's vector for 2 iterations, which checks the
+oracle), `openssl enc -aes-128-cbc -md md5 -k pemkit -S 4B71466B979DC8E1 -P`, `-aes-256-cbc ... -S 0123456789ABCDEF` and
+`-aes-192-cbc -k "" -S 0123456789ABCDEF` (the key lines: `EVP_BytesToKey`, **an OpenSSL behaviour, not a specification**), and
+`openssl md5 -r` of 55, 56, 57, 63, 64, 65, 119, 120 and 128 `a`s (the MD5 padding boundaries). The `kdf` and `md5` values are
+cross-checks beyond the RFC vectors, which are the primary evidence.
+
+RFC 6070's 16 777 216 iteration vector (`vectors::pbkdf2_hmac_sha1_rfc_6070_sixteen_million_iterations`, `#[ignore]`d for the debug
+test run) was run once with `cargo test --release -- --ignored`: passed, 3.3 s for the test body.
+

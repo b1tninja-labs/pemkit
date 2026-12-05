@@ -26,9 +26,18 @@ table in the manifest, and the one dependency is the sibling crate `berkit` by p
 | `der` | re-exports of the berkit types in public signatures (`Error`, `ErrorClass`, `Mode`); the helpers over berkit in it are `pub(crate)` | `der_reexport` |
 
 The test files `roadmap_rows`, `nostd` and `docs_sync` are the spine; `hostile` holds the sweeps and `noleak` the secrecy
-tests; `encrypted` holds only the ignored stubs of the two open rows; `spki` and `curve25519` were stubs and are now live suites;
+tests; `encrypted` holds the two core-side boundary tests of the decryption extra (the stubs that were there became the extra's tests); `spki` and `curve25519` were stubs and are now live suites;
 `smoke` is the scaffold's.
 `tests/support/mod.rs` has the RFC 7468 figures and the oracle values; `tests/data/` the fixtures.
+
+## The extra package
+
+`extras/pemkit-crypt` is a second package in this repository: its own `Cargo.toml` with an empty `[workspace]` table, `src/`
+(`lib`, `pbes2`, `legacy`, `pbkdf2`, `md5`, `pad`, `oids`, `secret`, `error`), `tests/` (`vectors`, `oids`, `pbes2`, `legacy`,
+`hostile`, `noleak`, `common/`) and `tests/data/` (the OpenSSL fixtures). It depends on `pemkit` (`../..`), `tlskit` and
+`berkit` by relative path; the core knows nothing of it. A Test cell names its tests `pemkit-crypt/<file>::<test>`
+(`tests/roadmap_rows.rs`). Gates: run from `extras/pemkit-crypt`, the same five as the core (fmt, clippy, test, doc, `cargo +1.85
+build`); CI has an `extras` job. `docs/notes/pemkit-crypt.md` is the record.
 
 ## Notes
 
@@ -48,4 +57,6 @@ Every file under `docs/notes` is listed here (`tests/docs_sync.rs` fails otherwi
 | `tlskit-der-move.md` | what moved from `tlskit-der`, what it must delete and keep |
 | `spki.md` | the `SubjectPublicKeyInfo` decision: neutral container here, typed interpretation in `x509kit` |
 | `curve25519.md` | the RFC 8410 private keys: what is read, refused and left to the consumer |
-| `decryption.md` | the open decryption rows: the primitives they need, what is an RFC and what is OpenSSL's format |
+| `decryption.md` | the decryption analysis: the primitives it needs, what is an RFC and what is OpenSSL's format (the rows are now built, see the next row) |
+| `pemkit-crypt.md` | the decryption extra `extras/pemkit-crypt`: design, API, refusals, wrong-password rule, iteration cap, what is and is not constant time |
+| `mutations-crypt.md` | the mutation record of `extras/pemkit-crypt` (one mutant at a time, 120 s cap) |

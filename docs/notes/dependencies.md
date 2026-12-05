@@ -20,3 +20,14 @@ declared path, the three `repository: b1tninja-labs/berkit` checkouts and the wo
 
 berkit surface used: `Tlv::parse_exact` and `children` (both `Mode`s), `Limits`, `integer::{decode, encode_magnitude}`,
 `bitstring::BitString`, `oid::ObjectIdentifier` and the OID encoder (tests), `tlv::{encoded_len, write_tlv}`, `tag`.
+
+## The extra package (2026-12-05)
+
+`extras/pemkit-crypt` is a separate package with an empty `[workspace]` table (`docs/notes/pemkit-crypt.md`). Its manifest names
+exactly `pemkit` (`path = "../.."`), `tlskit` (`path = "../../../tlskit"`) and `berkit` (`path = "../../../berkit/crates/berkit"`), all
+first-party by relative path, nothing from crates.io. The three directories must sit side by side (`pemkit/`, `tlskit/`,
+`berkit/`): the CI `extras` job checks them out that way, public repositories, no token; a git worktree elsewhere needs
+`tlskit` and `berkit` beside it, as the build worktrees here had (junctions). The **core** still must not depend on or name
+`tlskit`: `nostd::nothing_in_src_names_tlskit` and `nostd::manifest_has_no_third_party_dependency` are unchanged, and
+`encrypted::the_extra_is_a_detached_package_over_first_party_paths_only` checks the extra's manifest and CI job.
+
