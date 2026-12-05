@@ -26,20 +26,19 @@ let key = PrivateKey::Curve(CurvePrivate {
     private_key: vec![7; 32],
     public_key: None,
 });
-let text = write::pkcs8_pem(&key)?;
+let text = write::pkcs8_pem(&key).unwrap();
 assert!(text.starts_with("-----BEGIN PRIVATE KEY-----
 "));
 
 // Decode the PEM block: the label and the DER octets inside (RFC 7468).
-let block = pem::parse_one(&text)?;
+let block = pem::parse_one(&text).unwrap();
 assert_eq!(block.label, "PRIVATE KEY");
 
 // Read the PKCS #8 DER back into a neutral struct. `Debug` shows the kind and never the key octets.
-match key::parse_pkcs8(&block.data, key::Encoding::Der)? {
+match key::parse_pkcs8(&block.data, key::Encoding::Der).unwrap() {
     PrivateKey::Curve(k) => assert_eq!(k.kind, CurveKind::Ed25519),
     other => panic!("unexpected key: {other:?}"),
 }
-# Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
 `key::parse_pem(text, key::Options::default())` does the last two steps for a PEM text holding a key and skips other blocks (a

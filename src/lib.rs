@@ -37,14 +37,13 @@
 //!     private_key: vec![7; 32],
 //!     public_key: None,
 //! });
-//! let text = write::pkcs8_pem(&key)?;
-//! let block = pem::parse_one(&text)?;
+//! let text = write::pkcs8_pem(&key).unwrap();
+//! let block = pem::parse_one(&text).unwrap();
 //! assert_eq!(block.label, "PRIVATE KEY");
-//! match key::parse_pkcs8(&block.data, key::Encoding::Der)? {
+//! match key::parse_pkcs8(&block.data, key::Encoding::Der).unwrap() {
 //!     PrivateKey::Curve(k) => assert_eq!(k.kind, CurveKind::Ed25519),
 //!     other => panic!("unexpected key: {other:?}"),
 //! }
-//! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
 //! Encrypted private keys are refused ([`KeyError::Encrypted`]); see `ROADMAP.md` for the open decryption row.
