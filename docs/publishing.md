@@ -69,3 +69,7 @@ separate commit only when pemkit's turn comes.
 0.1.0 is indexed: remove `publish = false`, commit, push, then from a clean checkout of `main`: `cargo package` (verifies the
 packaged build) and `cargo publish`. The detached extras (`pemkit-crypt`, `pemkit-cli`) are not published from here; they depend
 on `tlskit` and need it indexed first.
+
+## Status
+
+Published on crates.io at 0.1.0 on 2026-12-05: pemkit, with a trusted publisher entry (owner b1tninja-labs, workflow `release.yml`, environment `release`). A published version cannot be replaced: a change that should be released needs a version bump first, and a `v*` tag runs `release.yml` (the owner approves it as the `release` reviewer). The detached extras stay `publish = false`.
