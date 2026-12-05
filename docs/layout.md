@@ -44,6 +44,7 @@ Every file under `docs/notes` is listed here (`tests/docs_sync.rs` fails otherwi
 | `oracles.md` | the OpenSSL fixtures and the values taken from it |
 | `robustness.md` | the sweeps and bounds |
 | `mutation.md` | the mutation record |
+| `audit.md` | the 2026-12-04 mutation audit (254 mutants, 17 survivors dispositioned); its tests are `tests/audit.rs` |
 | `tlskit-der-move.md` | what moved from `tlskit-der`, what it must delete and keep |
 | `spki.md` | the `SubjectPublicKeyInfo` decision: neutral container here, typed interpretation in `x509kit` |
 | `curve25519.md` | the RFC 8410 private keys: what is read, refused and left to the consumer |
