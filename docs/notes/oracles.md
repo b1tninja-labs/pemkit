@@ -12,6 +12,16 @@ test runs OpenSSL.** Generated once (2026-12-04) into a scratch directory outsid
 | `p256.enc.pem` | `openssl pkcs8 -topk8 -v2 aes-128-cbc -passout pass:pemkit` |
 | `p256.legacyenc.pem` | `openssl ec -aes128 -passout pass:pemkit` (traditional encrypted, `Proc-Type` header) |
 
+| `ed25519.pk8.pem`, `x25519.pk8.pem`, `ed448.pk8.pem`, `x448.pk8.pem` | `openssl genpkey -algorithm ed25519` (and `x25519`, `ed448`, `x448`) |
+| `ed25519.pub.pem`, `x25519.pub.pem`, `ed448.pub.pem`, `x448.pub.pem`, `p256.pub.pem`, `p384.pub.pem`, `p521.pub.pem`, `rsa512.pub.pem` | `openssl pkey -in <the matching .pk8.pem> -pubout` |
+| `rsa512.pk1pub.pem` | `openssl rsa -in rsa512.pk8.pem -RSAPublicKey_out` (a bare `RSA PUBLIC KEY` block) |
+
+The curve keys' numbers in `tests/support/mod.rs` (`ED25519_PRIV`, `ED25519_PUB`, and the X25519, Ed448 and X448 ones) are what
+`openssl pkey -text -noout` printed for them (colons removed). The Ed25519 and X25519 private files are the two the owner's
+brief names for the byte-for-byte comparison; Ed448 and X448 were captured and compared as well. OpenSSL writes these keys
+as version 0 packages with no `publicKey`, so the version 1 writer path is checked against the RFC 8410 section 10.3
+example and an independent builder, not against OpenSSL. The public files are compared byte for byte by `spki::*`.
+
 The keys are throwaway, 512-bit RSA and fresh EC keys, never used for anything. The expected numbers in
 `tests/support/mod.rs` (`RSA_N`, `RSA_D`, `RSA_P`, `RSA_Q`, `RSA_DP`, `RSA_DQ`, `RSA_QINV`, `P256_PRIV`, `P256_PUB` and the
 384 and 521 ones) were produced from `openssl rsa -text -noout` and `openssl ec -text -noout` by a shell script with the
@@ -21,6 +31,11 @@ curve OID, an OCTET STRING holding an `ECPrivateKey` without `[0]` and with `[1]
 
 Also an oracle, with a caveat: the writers are compared **byte for byte** against OpenSSL's DER. That shows `pemkit` agrees
 with OpenSSL, which is evidence for the PKCS 8 EC parameters choice (`docs/notes/encodings.md`), not for the RFC.
+
+RFC 8410 section 10.3 gives two Ed25519 private keys and section 4 the public key; they are in `tests/support/mod.rs`
+exactly as `rfc_read` returned them (the bytes of the second example carry an attribute with the unassigned OID of erratum
+8297; the reader skips attributes and the writer cannot write one, `docs/notes/curve25519.md`). They are specification
+text, as below.
 
 RFC examples are not oracles but specification text: `tests/support/mod.rs` holds Figures 6 to 19 of RFC 7468 as
 `rfc_read` returned them; the three figures the RFC prints twice with another label have identical bodies in the copy

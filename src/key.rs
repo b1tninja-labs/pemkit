@@ -11,6 +11,11 @@
 //! OCTET STRING. Even in BER a non-minimal INTEGER is refused (berkit's policy) and a constructed BIT STRING
 //! `publicKey` is [`KeyError::Unsupported`]. Decision record: `docs/notes/encodings.md`.
 //!
+//! **Edwards and Montgomery keys** (RFC 8410: Ed25519, Ed448, X25519, X448) load as [`CurvePrivate`]: the
+//! `privateKey` OCTET STRING of the PKCS #8 package wraps a `CurvePrivateKey` OCTET STRING (RFC 8410 §7¶5, ¶6), the
+//! `parameters` of the algorithm identifier must be absent (§3¶7), and the key and the optional `publicKey` have
+//! the fixed lengths of [`oids::CurveKind`]. Attributes are skipped, as for every PKCS #8 key.
+//!
 //! **Encrypted keys** are refused with [`KeyError::Encrypted`]; decryption (RFC 8018 PBES2) is an open row.
 
 use crate::der::{self, Mode};
@@ -33,7 +38,7 @@ pub enum Encoding {
 }
 
 impl Encoding {
-    const fn mode(self) -> Mode {
+    pub(crate) const fn mode(self) -> Mode {
         match self {
             Self::Der => Mode::Der,
             Self::Ber => Mode::Ber,
@@ -167,6 +172,36 @@ impl fmt::Debug for OtherPrivate {
     }
 }
 
+/// An Edwards or Montgomery curve private key (RFC 8410): the algorithm, the key octets and the optional public key.
+#[derive(Clone)]
+pub struct CurvePrivate {
+    /// Which of the four algorithms.
+    pub kind: oids::CurveKind,
+    /// The `CurvePrivateKey` octets (secret): [`oids::CurveKind::private_len`] of them.
+    pub private_key: Vec<u8>,
+    /// The octets of the `[1] publicKey` BIT STRING of a version 1 package (`OneAsymmetricKey`), if present:
+    /// [`oids::CurveKind::public_len`] of them. Whether it belongs to the private key is the caller's check (the
+    /// public key is computed differently for `EdDSA` and for the Montgomery functions, RFC 8410 §4¶5).
+    pub public_key: Option<Vec<u8>>,
+}
+
+impl Drop for CurvePrivate {
+    fn drop(&mut self) {
+        zeroize_vec(&mut self.private_key);
+    }
+}
+
+impl fmt::Debug for CurvePrivate {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "CurvePrivate {{ kind: {:?}, has_public_key: {}, .. }}",
+            self.kind,
+            self.public_key.is_some()
+        )
+    }
+}
+
 /// A loaded private key. `Debug` shows the kind and public facts only.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -175,13 +210,15 @@ pub enum PrivateKey {
     Rsa(RsaPrivate),
     /// `id-ecPublicKey`.
     Ec(EcPrivate),
+    /// `id-Ed25519`, `id-Ed448`, `id-X25519` or `id-X448` (RFC 8410).
+    Curve(CurvePrivate),
     /// Any other PKCS #8 algorithm.
     Other(OtherPrivate),
 }
 
 // ---- PEM -----------------------------------------------------------------------------------------------------
 
-fn read_blocks(text: &str, opts: Options) -> Result<Vec<pem::Block>, KeyError> {
+pub(crate) fn read_blocks(text: &str, opts: Options) -> Result<Vec<pem::Block>, KeyError> {
     match pem::parse_all_with(text, opts.pem) {
         Ok(b) => Ok(b),
         Err(PemError::EncapsulatedHeader) if text.contains("ENCRYPTED") => Err(KeyError::Encrypted),
@@ -319,12 +356,51 @@ pub fn parse_pkcs8(data: &[u8], enc: Encoding) -> Result<PrivateKey, KeyError> {
             Some(curve),
         )?));
     }
+    if let Some(kind) = oids::CurveKind::from_oid(alg_oid) {
+        if params.is_some() {
+            return Err(KeyError::Invalid(
+                "the parameters of an RFC 8410 algorithm must be absent",
+            ));
+        }
+        return Ok(PrivateKey::Curve(parse_curve_private_key(
+            kind,
+            inner.expose(),
+            public_key,
+            mode,
+        )?));
+    }
     Ok(PrivateKey::Other(OtherPrivate {
         algorithm_oid: alg_oid.to_vec(),
         parameters: params.map(|p| p.encoding().to_vec()),
         private_key: inner.expose().to_vec(),
         public_key: public_key.map(<[u8]>::to_vec),
     }))
+}
+
+/// The `CurvePrivateKey` (RFC 8410 §7¶5, ¶6) inside the `privateKey` field, and the optional public key octets.
+fn parse_curve_private_key(
+    kind: oids::CurveKind,
+    inner: &[u8],
+    public_key: Option<&[u8]>,
+    mode: Mode,
+) -> Result<CurvePrivate, KeyError> {
+    let wrapped = der::parse_exact(inner, mode)?;
+    let key = der::octet_string(&wrapped, mode, "CurvePrivateKey is not an OCTET STRING")?;
+    if key.len() != kind.private_len() {
+        return Err(KeyError::Invalid(
+            "CurvePrivateKey has the wrong length for its algorithm",
+        ));
+    }
+    if public_key.is_some_and(|p| p.len() != kind.public_len()) {
+        return Err(KeyError::Invalid(
+            "publicKey has the wrong length for its algorithm",
+        ));
+    }
+    Ok(CurvePrivate {
+        kind,
+        private_key: key.expose().to_vec(),
+        public_key: public_key.map(<[u8]>::to_vec),
+    })
 }
 
 // ---- PKCS #1 -------------------------------------------------------------------------------------------------

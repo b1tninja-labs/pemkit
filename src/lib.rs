@@ -2,7 +2,8 @@
 //! forbidden, no I/O and no third-party dependency. The one dependency is the sibling crate `berkit` (ASN.1 BER
 //! and DER), by path.
 //!
-//! `pemkit` returns **neutral typed structs** ([`key::RsaPrivate`], [`key::EcPrivate`], [`key::OtherPrivate`]) of
+//! `pemkit` returns **neutral typed structs** ([`key::RsaPrivate`], [`key::EcPrivate`], [`key::CurvePrivate`] for
+//! the RFC 8410 Edwards and Montgomery keys, [`key::OtherPrivate`]) of
 //! big-endian octets. It does no cryptography and does not depend on any crypto crate: turning a key into a
 //! signing object, checking `p * q = n` or a scalar's range, and decrypting an encrypted key are the caller's.
 //!
@@ -11,6 +12,7 @@
 //! | [`base64`], [`pem`], [`label`] | strict base64 and RFC 7468 text, many blocks per text, decode and encode, labels |
 //! | [`key`] | PKCS #8, PKCS #1 and SEC1 private keys into neutral structs; strict DER by default, BER on request |
 //! | [`mod@write`] | the same containers back to DER and PEM |
+//! | [`spki`] | the stand-alone `SubjectPublicKeyInfo` (`PUBLIC KEY`) and bare `RSAPublicKey` as neutral pieces, parsed and written; typed key interpretation is `x509kit`'s |
 //! | [`oids`] | the object identifiers used, as DER contents, with the RFC arcs they were checked against |
 //! | [`zeroize`] | best-effort wiping and the [`zeroize::Secret`] buffer |
 //! | [`der`] | the berkit types in this crate's signatures ([`DerError`], `ErrorClass`, `Mode`), re-exported so a consumer needs no direct berkit dependency |
@@ -36,12 +38,13 @@ pub mod key;
 pub mod label;
 pub mod oids;
 pub mod pem;
+pub mod spki;
 pub mod write;
 pub mod zeroize;
 
 pub use der::Error as DerError;
 pub use error::{KeyError, PemError};
-pub use key::{EcPrivate, Encoding, OtherPrivate, PrivateKey, RsaPrivate};
+pub use key::{CurvePrivate, EcPrivate, Encoding, OtherPrivate, PrivateKey, RsaPrivate};
 pub use label::Label;
 
 /// The name of this crate, as Cargo knows it.

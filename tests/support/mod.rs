@@ -17,6 +17,55 @@ pub const P384_SEC1: &str = include_str!("../data/p384.sec1.pem");
 pub const P521_PK8: &str = include_str!("../data/p521.pk8.pem");
 pub const P521_SEC1: &str = include_str!("../data/p521.sec1.pem");
 
+// Oracle files for the RFC 8410 keys and the public keys (docs/notes/oracles.md): `openssl genpkey`, `openssl pkey -pubout`.
+pub const ED25519_PK8: &str = include_str!("../data/ed25519.pk8.pem");
+pub const X25519_PK8: &str = include_str!("../data/x25519.pk8.pem");
+pub const ED448_PK8: &str = include_str!("../data/ed448.pk8.pem");
+pub const X448_PK8: &str = include_str!("../data/x448.pk8.pem");
+pub const ED25519_SPKI: &str = include_str!("../data/ed25519.pub.pem");
+pub const X25519_SPKI: &str = include_str!("../data/x25519.pub.pem");
+pub const ED448_SPKI: &str = include_str!("../data/ed448.pub.pem");
+pub const X448_SPKI: &str = include_str!("../data/x448.pub.pem");
+pub const RSA_SPKI: &str = include_str!("../data/rsa512.pub.pem");
+pub const RSA_PK1_PUB: &str = include_str!("../data/rsa512.pk1pub.pem");
+pub const P256_SPKI: &str = include_str!("../data/p256.pub.pem");
+pub const P384_SPKI: &str = include_str!("../data/p384.pub.pem");
+pub const P521_SPKI: &str = include_str!("../data/p521.pub.pem");
+
+// What `openssl pkey -text -noout` printed for those four private keys (colons removed).
+pub const ED25519_PRIV: &str = "b36842772c0dc9c585e3f413ef748a5d0f56ea32aa75fe2ce3e8125a97edb9ed";
+pub const ED25519_PUB: &str = "16888463a56e3696d6d091189835083b77fa7f133d6f2713772468e374426092";
+pub const X25519_PRIV: &str = "e8022e25c78cc99b4716c4c6751e62dc80f910dbf9b64285396e3fb639097077";
+pub const X25519_PUB: &str = "61c60b741ed4b513efa096905b7df429b9c2f1c77efec822713597bd35460370";
+pub const ED448_PRIV: &str = "5b46ae495455c469d1267724b1bbf615ae37e3f19ef68b0a85df17648707efaa7ee1781bba8b0ac85949729d9a99c4dab3057a84093444b897";
+pub const ED448_PUB: &str = "20199d126db4b02e3e298a5fbbd3cd9ec8aae239b52966d07b520213e7cd3e8e78ee6f790b3fe4fb93d7921d9e97f51f918724a7407547c880";
+pub const X448_PRIV: &str = "240163546124127271c3197f0bd179b53b2162ca1c011c2baf6c710749430717f3917b53136e0bd2d6f1927e944af017d0a3cf7c0669c5ed";
+pub const X448_PUB: &str = "685b9f6f4b466dafcb89318cafd255684205935a116d9e43e3bfd2eb6da98f7a8be111e7ef1c5b70751eb0fc5442c5f58abc2d8e90d8e4a5";
+
+// RFC 8410 vectors (rfc_read, 2026-12-04).
+/// RFC 8410 §10.3¶2: an Ed25519 private key without the public key.
+pub const RFC8410_ED25519: &str = "-----BEGIN PRIVATE KEY-----
+MC4CAQAwBQYDK2VwBCIEINTuctv5E1hK1bbY8fdp+K06/nwoy/HU++CXqI9EdVhC
+-----END PRIVATE KEY-----
+";
+/// RFC 8410 §10.3¶8: the same key with an attribute and the public key (version 1).
+pub const RFC8410_ED25519_WITH_PUBLIC: &str = "-----BEGIN PRIVATE KEY-----
+MHICAQEwBQYDK2VwBCIEINTuctv5E1hK1bbY8fdp+K06/nwoy/HU++CXqI9EdVhC
+oB8wHQYKKoZIhvcNAQkJFDEPDA1DdXJkbGUgQ2hhaXJzgSEAGb9ECWmEzf6FQbrB
+Z9w7lshQhqowtrbLDFw4rXAxZuE=
+-----END PRIVATE KEY-----
+";
+/// RFC 8410 §10.3¶6: "the value of the private key".
+pub const RFC8410_PRIVATE: &str =
+    "d4ee72dbf913584ad5b6d8f1f769f8ad3afe7c28cbf1d4fbe097a88f44755842";
+/// RFC 8410 §10.3¶9: the `[1]` publicKey of the dump (after the unused-bits octet).
+pub const RFC8410_PUBLIC: &str = "19bf44096984cdfe8541bac167dc3b96c85086aa30b6b6cb0c5c38ad703166e1";
+/// RFC 8410 §4¶7 and §10.1¶5: an Ed25519 public key (the same key as `RFC8410_PUBLIC`).
+pub const RFC8410_ED25519_PUBLIC: &str = "-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE=
+-----END PUBLIC KEY-----
+";
+
 pub fn unhex(s: &str) -> Vec<u8> {
     assert_eq!(s.len() % 2, 0);
     (0..s.len() / 2)
@@ -243,8 +292,10 @@ pub fn tlv(tag: u8, content: &[u8]) -> Vec<u8> {
         out.push(n as u8);
     } else if n < 0x100 {
         out.extend_from_slice(&[0x81, n as u8]);
-    } else {
+    } else if n < 0x10000 {
         out.extend_from_slice(&[0x82, (n >> 8) as u8, n as u8]);
+    } else {
+        out.extend_from_slice(&[0x83, (n >> 16) as u8, (n >> 8) as u8, n as u8]);
     }
     out.extend_from_slice(content);
     out

@@ -6,8 +6,11 @@
 mod support;
 
 use pemkit::key::{self, Options};
+use pemkit::oids::{self, CurveKind};
 use pemkit::zeroize::{Secret, zeroize, zeroize_vec};
-use pemkit::{EcPrivate, Encoding, KeyError, OtherPrivate, PrivateKey, RsaPrivate, pem, write};
+use pemkit::{
+    CurvePrivate, EcPrivate, Encoding, KeyError, OtherPrivate, PrivateKey, RsaPrivate, pem, write,
+};
 use support::*;
 
 /// Renderings of a distinctive byte run that must not show up: hex in both cases, `0x` hex, and decimal lists.
@@ -130,6 +133,111 @@ fn loaded_keys_from_files_show_no_key_material() {
         let b = pem::parse_one(text).unwrap();
         assert!(!leaks(&format!("{b:?} {b:#?}"), &b.data[10..16]));
     }
+}
+
+#[test]
+fn curve_keys_show_no_key_material() {
+    // A distinctive secret and public run for each of the four algorithms.
+    for kind in [
+        CurveKind::Ed25519,
+        CurveKind::X25519,
+        CurveKind::Ed448,
+        CurveKind::X448,
+    ] {
+        let secret: Vec<u8> = (0..kind.private_len())
+            .map(|i| 0x5a + (i % 7) as u8)
+            .collect();
+        let public: Vec<u8> = (0..kind.public_len())
+            .map(|i| 0x71 + (i % 5) as u8)
+            .collect();
+        let k = CurvePrivate {
+            kind,
+            private_key: secret.clone(),
+            public_key: Some(public.clone()),
+        };
+        let wrapped = PrivateKey::Curve(k.clone());
+        let mut shown = vec![
+            format!("{k:?}"),
+            format!("{k:#?}"),
+            format!("{wrapped:?}"),
+            format!("{wrapped:#?}"),
+            format!("{:?}", Some(&wrapped)),
+            format!("{:?}", [&k]),
+        ];
+        let out = write::pkcs8(&wrapped).unwrap();
+        shown.push(format!("{out:?}"));
+        shown.push(format!("{out:#?}"));
+        for s in &shown {
+            assert!(!leaks(s, &secret[..8]), "{s}");
+            assert!(!leaks(s, &secret[secret.len() - 8..]), "{s}");
+            assert!(!leaks(s, &public[..8]), "{s}");
+        }
+        // What is shown: the kind and whether a public key is there.
+        assert!(shown[0].contains(kind.name()) && shown[0].contains("has_public_key: true"));
+    }
+    // Loaded from files, the published vector and the oracle files.
+    for text in [
+        RFC8410_ED25519,
+        RFC8410_ED25519_WITH_PUBLIC,
+        ED25519_PK8,
+        X25519_PK8,
+        ED448_PK8,
+        X448_PK8,
+    ] {
+        let PrivateKey::Curve(k) = key::parse_pem(text, Options::default()).unwrap() else {
+            panic!()
+        };
+        let shown = format!("{k:?} {k:#?} {:?}", PrivateKey::Curve(k.clone()));
+        assert!(!leaks(&shown, &k.private_key[..6]), "{shown}");
+        if let Some(p) = &k.public_key {
+            assert!(!leaks(&shown, &p[..6]), "{shown}");
+        }
+    }
+    // Errors about a curve key carry no input octets: the secret run is the key, the wrapping, the public key.
+    let secret = [0x5a_u8; 12];
+    let alg = seq(&[&oid(oids::ID_ED25519)]);
+    let bad_inputs: Vec<Vec<u8>> = vec![
+        seq(&[&int(&[0]), &alg, &octets(&octets(&secret))]),
+        seq(&[&int(&[0]), &alg, &octets(&secret)]),
+        seq(&[
+            &int(&[0]),
+            &alg,
+            &octets(&[octets(&[0x5a; 32]), secret.to_vec()].concat()),
+        ]),
+        seq(&[
+            &int(&[1]),
+            &alg,
+            &octets(&octets(&[0x5a; 32])),
+            &tlv(0x81, &[0, 0x5a, 0x5a]),
+        ]),
+        seq(&[
+            &int(&[1]),
+            &alg,
+            &octets(&octets(&[0x5a; 32])),
+            &tlv(0x81, &[3, 0x5a, 0x5a]),
+        ]),
+        seq(&[
+            &int(&[0]),
+            &seq(&[&oid(oids::ID_ED25519), &tlv(0x0c, &secret)]),
+            &octets(&octets(&[0x5a; 32])),
+        ]),
+    ];
+    for d in &bad_inputs {
+        for enc in [Encoding::Der, Encoding::Ber] {
+            let e = key::parse_pkcs8(d, enc).unwrap_err();
+            let shown = format!("{e} | {e:?}");
+            assert!(!leaks(&shown, &secret), "{shown}");
+            assert!(!leaks(&shown, &[0x5a; 32][..8]), "{shown}");
+        }
+    }
+    // The writer's refusals do not echo the key either.
+    let short = CurvePrivate {
+        kind: CurveKind::Ed25519,
+        private_key: vec![0x5a; 12],
+        public_key: None,
+    };
+    let e = write::pkcs8(&PrivateKey::Curve(short)).unwrap_err();
+    assert!(!leaks(&format!("{e} | {e:?}"), &secret));
 }
 
 #[test]

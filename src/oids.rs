@@ -5,7 +5,8 @@
 //! (`pkcs-1` = `iso(1) member-body(2) us(840) rsadsi(113549) pkcs(1) 1`, with its DER `2A 86 48 86 F7 0D 01 01`)
 //! and A.1¶3 (`rsaEncryption OBJECT IDENTIFIER ::= { pkcs-1 1 }`); RFC 5480 §2.1.1¶2 (`id-ecPublicKey` =
 //! `{ iso(1) member-body(2) us(840) ansi-X9-62(10045) keyType(2) 1 }`), §2.1.1.1 (the named curves), §2.1.2¶3
-//! and ¶4 (`id-ecDH`, `id-ecMQV`).
+//! and ¶4 (`id-ecDH`, `id-ecMQV`); RFC 8410 §3¶10 and §9¶8 to ¶9 (`id-X25519`, `id-X448`, `id-Ed25519`, `id-Ed448`, all
+//! under `id-edwards-curve-algs` = `{ 1 3 101 }`).
 
 use alloc::string::String;
 use berkit::Mode;
@@ -30,6 +31,83 @@ pub const SECP256R1: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
 pub const SECP384R1: &[u8] = &[0x2b, 0x81, 0x04, 0x00, 0x22];
 /// `secp521r1`, 1.3.132.0.35 (RFC 5480 §2.1.1.1¶16).
 pub const SECP521R1: &[u8] = &[0x2b, 0x81, 0x04, 0x00, 0x23];
+
+/// `id-X25519`, 1.3.101.110 (RFC 8410 §3¶10).
+pub const ID_X25519: &[u8] = &[0x2b, 0x65, 0x6e];
+/// `id-X448`, 1.3.101.111 (RFC 8410 §3¶10).
+pub const ID_X448: &[u8] = &[0x2b, 0x65, 0x6f];
+/// `id-Ed25519`, 1.3.101.112 (RFC 8410 §3¶10).
+pub const ID_ED25519: &[u8] = &[0x2b, 0x65, 0x70];
+/// `id-Ed448`, 1.3.101.113 (RFC 8410 §3¶10).
+pub const ID_ED448: &[u8] = &[0x2b, 0x65, 0x71];
+
+/// The four algorithms of RFC 8410 (Edwards and Montgomery curves).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum CurveKind {
+    /// `id-X25519`: ECDH on curve25519.
+    X25519,
+    /// `id-X448`: ECDH on curve448.
+    X448,
+    /// `id-Ed25519`: `EdDSA`, pure mode.
+    Ed25519,
+    /// `id-Ed448`: `EdDSA`, pure mode.
+    Ed448,
+}
+
+impl CurveKind {
+    /// The algorithm whose OID has exactly these contents octets.
+    #[must_use]
+    pub fn from_oid(contents: &[u8]) -> Option<Self> {
+        Some(match contents {
+            c if c == ID_X25519 => Self::X25519,
+            c if c == ID_X448 => Self::X448,
+            c if c == ID_ED25519 => Self::Ed25519,
+            c if c == ID_ED448 => Self::Ed448,
+            _ => return None,
+        })
+    }
+
+    /// The OID contents octets of this algorithm.
+    #[must_use]
+    pub const fn oid(self) -> &'static [u8] {
+        match self {
+            Self::X25519 => ID_X25519,
+            Self::X448 => ID_X448,
+            Self::Ed25519 => ID_ED25519,
+            Self::Ed448 => ID_ED448,
+        }
+    }
+
+    /// Octets of the private key: 32 for X25519 (RFC 7748 §6.1¶2), 56 for X448 (RFC 7748 §6.2¶2), 32 for Ed25519
+    /// (RFC 8032 §5.1.5¶1) and 57 for Ed448 (RFC 8032 §5.2.5¶1).
+    #[must_use]
+    pub const fn private_len(self) -> usize {
+        match self {
+            Self::X25519 | Self::Ed25519 => 32,
+            Self::X448 => 56,
+            Self::Ed448 => 57,
+        }
+    }
+
+    /// Octets of the public key: the same four numbers (RFC 7748 §5¶1 for the u-coordinates, RFC 8032 §7¶2 for the
+    /// `EdDSA` keys).
+    #[must_use]
+    pub const fn public_len(self) -> usize {
+        self.private_len()
+    }
+
+    /// The name RFC 8410 uses in its identifiers.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::X25519 => "X25519",
+            Self::X448 => "X448",
+            Self::Ed25519 => "Ed25519",
+            Self::Ed448 => "Ed448",
+        }
+    }
+}
 
 /// The named curves of RFC 5480 §2.1.1.1 that this crate names (the NIST prime curves).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

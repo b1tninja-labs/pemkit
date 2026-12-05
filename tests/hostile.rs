@@ -8,6 +8,7 @@ mod support;
 
 use pemkit::key::{self, Options};
 use pemkit::pem::{self, Mode};
+use pemkit::spki;
 use pemkit::{Encoding, PemError};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
@@ -35,6 +36,8 @@ fn all_loaders(what: &str, data: &[u8]) -> bool {
             accepted |= key::parse_rsa_pkcs1(data, enc).is_ok();
             accepted |= key::parse_ec_sec1(data, enc, None).is_ok();
             accepted |= key::parse_ec_sec1(data, enc, Some(OID_P256)).is_ok();
+            accepted |= spki::parse_der(data, enc).is_ok();
+            accepted |= spki::parse_rsa_public(data, enc).is_ok();
         });
     }
     accepted
@@ -51,6 +54,29 @@ fn key_files() -> Vec<(&'static str, &'static str)> {
         ("p521 pk8", P521_PK8),
         ("p521 sec1", P521_SEC1),
         ("fig 12", RFC7468_FIG12),
+        ("ed25519 pk8", ED25519_PK8),
+        ("x25519 pk8", X25519_PK8),
+        ("ed448 pk8", ED448_PK8),
+        ("x448 pk8", X448_PK8),
+        ("rfc 8410 ed25519", RFC8410_ED25519),
+        ("rfc 8410 ed25519 with public", RFC8410_ED25519_WITH_PUBLIC),
+    ]
+}
+
+/// The public key files: every one is a block `spki::parse_pem` reads.
+fn public_files() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("rsa spki", RSA_SPKI),
+        ("rsa bare", RSA_PK1_PUB),
+        ("p256 spki", P256_SPKI),
+        ("p384 spki", P384_SPKI),
+        ("p521 spki", P521_SPKI),
+        ("ed25519 spki", ED25519_SPKI),
+        ("x25519 spki", X25519_SPKI),
+        ("ed448 spki", ED448_SPKI),
+        ("x448 spki", X448_SPKI),
+        ("fig 15", RFC7468_FIG15),
+        ("rfc 8410 ed25519 public", RFC8410_ED25519_PUBLIC),
     ]
 }
 
@@ -320,5 +346,168 @@ fn random_ascii_text_is_survived() {
             let _ = pem::parse_all_with(&s, Mode::Lenient);
             let _ = key::parse_pem(&s, Options::default());
         });
+    }
+}
+
+#[test]
+fn every_prefix_and_bit_flip_and_damaged_text_of_every_public_key_is_survived() {
+    for (name, text) in public_files() {
+        let der = data_of(text);
+        for cut in 0..der.len() {
+            assert!(
+                !all_loaders(&format!("{name} der[..{cut}]"), &der[..cut]),
+                "{name} prefix {cut} accepted"
+            );
+        }
+        // The whole DER is accepted by one of the two loaders, in both encodings.
+        assert!(all_loaders(name, &der), "{name}");
+        let body_end = text.trim_end().len();
+        for cut in 0..body_end {
+            let prefix = &text[..cut];
+            let r = quiet("public pem prefix", || {
+                spki::parse_pem(prefix, Options::default())
+            });
+            assert!(r.is_err(), "{name}: text prefix {cut} accepted");
+        }
+        for byte in 0..der.len() {
+            for bit in 0..8 {
+                let mut d = der.clone();
+                d[byte] ^= 1 << bit;
+                all_loaders(&format!("{name} flip {byte}.{bit}"), &d);
+            }
+        }
+        let bytes = text.as_bytes();
+        for at in 0..bytes.len() {
+            for rep in [b' ', b'\n', b'\r', b'-', b'=', b':', b'A', 0x7f_u8] {
+                let mut b = bytes.to_vec();
+                b[at] = rep;
+                let damaged = String::from_utf8(b).unwrap();
+                quiet(&format!("{name} at {at}"), || {
+                    for enc in ENCODINGS {
+                        let opts = Options {
+                            encoding: enc,
+                            ..Options::default()
+                        };
+                        let _ = spki::parse_pem(&damaged, opts);
+                        let _ = spki::parse_pem_all(&damaged, opts);
+                    }
+                });
+            }
+        }
+    }
+}
+
+#[test]
+fn curve_and_public_key_parsers_survive_depth_bombs_shapes_and_lengths() {
+    let ed = seq(&[&oid(pemkit::oids::ID_ED25519)]);
+    let x448 = seq(&[&oid(pemkit::oids::ID_X448)]);
+    // Depth bombs inside the privateKey of an RFC 8410 package, inside its publicKey position and as an SPKI.
+    for depth in (1..=40).chain([100, 511, 512, 513, 1000, 5000]) {
+        let bomb = nest(0x30, depth, &[]);
+        let obomb = nest(0x24, depth, &octets(&[1; 32]));
+        let abomb = nest(0xa0, depth, &octets(&[1; 32]));
+        for d in [&bomb, &obomb, &abomb] {
+            for alg in [&ed, &x448] {
+                // The bomb as the privateKey contents (never a 32 or 56 octet CurvePrivateKey), as the bytes of a
+                // primitive OCTET STRING in it, and as the publicKey.
+                for inner in [octets(d), d.clone()] {
+                    if std::ptr::eq(d, &obomb) && inner == *d {
+                        continue; // checked exactly below
+                    }
+                    let k = seq(&[&int(&[0]), alg, &octets(&inner)]);
+                    let accepted = all_loaders(&format!("curve bomb {depth}"), &k);
+                    // `octets(d)` is a plain key, and for some depths exactly as long as the algorithm's key
+                    // (32 octets of nesting at depth 16 for Ed25519, 56 at depth 11 for X448).
+                    let key_len = if std::ptr::eq(alg, &ed) { 32 } else { 56 };
+                    let a_plain_key_of_the_right_length = inner != *d && d.len() == key_len;
+                    assert!(!accepted || a_plain_key_of_the_right_length, "bomb {depth}");
+                }
+                let k2 = seq(&[&int(&[1]), alg, &octets(&octets(&[1; 32])), &tlv(0x81, d)]);
+                assert!(!all_loaders(&format!("curve public bomb {depth}"), &k2));
+            }
+            // As the parameters of an SPKI any element is allowed, so a shallow bomb is accepted; the nesting
+            // bound refuses a deep one. As the key it is never a BIT STRING.
+            let s = seq(&[&seq(&[&oid(OID_RSA), d]), &bits(&[1])]);
+            let accepted = all_loaders(&format!("spki params bomb {depth}"), &s);
+            if depth > 40 {
+                assert!(!accepted, "spki params bomb {depth}");
+            }
+            let s = seq(&[&seq(&[&oid(OID_RSA), &null()]), d]);
+            assert!(!all_loaders(&format!("spki key bomb {depth}"), &s));
+        }
+        // A constructed CurvePrivateKey (BER only) nests at most 8 constructed levels: here `depth` levels around 32 octets.
+        let k = seq(&[&int(&[0]), &ed, &octets(&obomb)]);
+        let ber = quiet("obomb", || key::parse_pkcs8(&k, Encoding::Ber)).is_ok();
+        assert_eq!(
+            ber,
+            depth <= 8,
+            "constructed CurvePrivateKey, depth {depth}"
+        );
+        assert!(quiet("obomb der", || key::parse_pkcs8(&k, Encoding::Der)).is_err());
+        // Indefinite nesting in place of the SPKI and of the algorithm.
+        let ind: Vec<u8> = (0..depth).flat_map(|_| [0x30, 0x80]).collect();
+        assert!(!all_loaders(&format!("open {depth}"), &ind));
+    }
+    // Crafted length fields as the key of an SPKI and of a package.
+    let lens: [&[u8]; 6] = [
+        &[0x03, 0x84, 0xff, 0xff, 0xff, 0xff],
+        &[0x03, 0x88, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff],
+        &[0x04, 0x80],
+        &[0x03, 0x82, 0xff, 0xff, 0x00],
+        &[0x03, 0xff],
+        &[0x03, 0x05, 0x00],
+    ];
+    for l in lens {
+        let s = [seq(&[&oid(OID_RSA), &null()]), l.to_vec()].concat();
+        let s = tlv(0x30, &s);
+        assert!(!all_loaders("spki crafted", &s));
+        let k = [int(&[0]), ed.clone(), l.to_vec()].concat();
+        assert!(!all_loaders("curve crafted", &tlv(0x30, &k)));
+    }
+    // Well framed pieces in every position of an RFC 8410 package (versions 0 and 1, with and without a tail).
+    let pool: Vec<Vec<u8>> = vec![
+        octets(&[]),
+        octets(&[1; 31]),
+        octets(&[1; 32]),
+        octets(&[1; 33]),
+        octets(&octets(&[1; 32])),
+        octets(&octets(&[1; 56])),
+        octets(&octets(&[1; 57])),
+        octets(&[octets(&[1; 32]), vec![0]].concat()),
+        tlv(0x24, &octets(&octets(&[1; 32]))),
+        int(&[0]),
+        null(),
+        bits(&[1; 32]),
+        bits(&[]),
+        tlv(0x81, &[0; 33]),
+        tlv(0x81, &[1; 33]),
+        tlv(0x81, &[0; 32]),
+        tlv(0x81, &[]),
+        tlv(0xa0, &[]),
+        tlv(0xa0, &seq(&[])),
+        tlv(0xa1, &bits(&[1; 32])),
+        seq(&[]),
+        seq(&[&oid(pemkit::oids::ID_ED25519)]),
+        seq(&[&oid(pemkit::oids::ID_ED448), &null()]),
+    ];
+    let mut tried = 0usize;
+    for version in [0u8, 1, 2] {
+        for alg in [&ed, &x448, &seq(&[&oid(pemkit::oids::ID_ED25519), &null()])] {
+            for a in &pool {
+                for b in std::iter::once(&Vec::new()).chain(pool.iter()) {
+                    let k = seq(&[&int(&[version]), alg, a, b]);
+                    all_loaders("curve shape", &k);
+                    tried += 1;
+                }
+            }
+        }
+    }
+    assert!(tried > 3_000);
+    // SPKI-shaped combinations of the pool.
+    for a in &pool {
+        for b in &pool {
+            all_loaders("spki shape", &seq(&[a, b]));
+            all_loaders("spki shape 3", &seq(&[a, b, b]));
+        }
     }
 }

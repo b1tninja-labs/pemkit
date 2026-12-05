@@ -78,6 +78,8 @@ pub enum KeyError {
     Encrypted,
     /// The PEM text holds no private key block.
     NoKey,
+    /// The PEM text holds no public key block (`PUBLIC KEY` or `RSA PUBLIC KEY`).
+    NoPublicKey,
 }
 
 impl fmt::Display for KeyError {
@@ -89,6 +91,7 @@ impl fmt::Display for KeyError {
             Self::Unsupported(s) => write!(f, "unsupported: {s}"),
             Self::Encrypted => f.write_str("the private key is encrypted; decrypt it first"),
             Self::NoKey => f.write_str("no private key block in the PEM text"),
+            Self::NoPublicKey => f.write_str("no public key block in the PEM text"),
         }
     }
 }

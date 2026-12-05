@@ -17,15 +17,17 @@ table in the manifest, and the one dependency is the sibling crate `berkit` by p
 | `base64` | strict RFC 4648 base64 | `tests/base64.rs` |
 | `pem` | RFC 7468 text, many blocks per text, strict and lenient modes | `tests/pem.rs` |
 | `label` | the labels with a meaning here | `tests/labels.rs` |
-| `oids` | OID constants, `NamedCurve` | `tests/oids.rs` |
-| `key` | PKCS 8, PKCS 1 and SEC1 into neutral structs, DER or BER | `tests/key.rs` |
-| `write` | the same containers back to DER and PEM | `tests/write.rs` |
+| `oids` | OID constants, `NamedCurve`, `CurveKind` (RFC 8410) | `tests/oids.rs` |
+| `key` | PKCS 8, PKCS 1, SEC1 and the RFC 8410 curve keys into neutral structs, DER or BER | `tests/key.rs`, `tests/curve25519.rs` |
+| `write` | the same containers back to DER and PEM | `tests/write.rs`, `tests/curve25519.rs` |
+| `spki` | the stand-alone `SubjectPublicKeyInfo` and bare `RSAPublicKey` as neutral pieces, parse and write | `tests/spki.rs` |
 | `zeroize` | best-effort wiping, the `Secret` buffer | `tests/noleak.rs` |
 | `error` | `PemError`, `KeyError` | all |
 | `der` | re-exports of the berkit types in public signatures (`Error`, `ErrorClass`, `Mode`); the helpers over berkit in it are `pub(crate)` | `der_reexport` |
 
 The test files `roadmap_rows`, `nostd` and `docs_sync` are the spine; `hostile` holds the sweeps and `noleak` the secrecy
-tests; `encrypted`, `spki` and `curve25519` hold only ignored stubs for open rows; `smoke` is the scaffold's.
+tests; `encrypted` holds only the ignored stubs of the two open rows; `spki` and `curve25519` were stubs and are now live suites;
+`smoke` is the scaffold's.
 `tests/support/mod.rs` has the RFC 7468 figures and the oracle values; `tests/data/` the fixtures.
 
 ## Notes
@@ -43,3 +45,6 @@ Every file under `docs/notes` is listed here (`tests/docs_sync.rs` fails otherwi
 | `robustness.md` | the sweeps and bounds |
 | `mutation.md` | the mutation record |
 | `tlskit-der-move.md` | what moved from `tlskit-der`, what it must delete and keep |
+| `spki.md` | the `SubjectPublicKeyInfo` decision: neutral container here, typed interpretation in `x509kit` |
+| `curve25519.md` | the RFC 8410 private keys: what is read, refused and left to the consumer |
+| `decryption.md` | the open decryption rows: the primitives they need, what is an RFC and what is OpenSSL's format |

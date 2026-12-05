@@ -8,8 +8,11 @@ I/O and no third-party dependency. The one dependency is the sibling crate `berk
 - Strict base64 and RFC 7468 text: decode and encode, many blocks per text (`pem::parse_all`), a strict mode and a lenient
   mode for text around the boundaries, labels classified by `Label`. The RFC's own figures decode and re-encode byte for byte.
 - Private key containers into **neutral structs of big-endian octets**: PKCS 8 `PrivateKeyInfo` (RFC 5958), PKCS 1
-  `RSAPrivateKey` (RFC 8017), SEC1 `ECPrivateKey` (RFC 5915): `RsaPrivate`, `EcPrivate`, `OtherPrivate`. Strict DER by
-  default, BER on request (`Encoding::Ber`).
+  `RSAPrivateKey` (RFC 8017), SEC1 `ECPrivateKey` (RFC 5915), and the RFC 8410 Ed25519, Ed448, X25519 and X448 keys:
+  `RsaPrivate`, `EcPrivate`, `CurvePrivate`, `OtherPrivate`. Strict DER by default, BER on request (`Encoding::Ber`).
+- The stand-alone `SubjectPublicKeyInfo` (`PUBLIC KEY`) and bare `RSAPublicKey` (`RSA PUBLIC KEY`) as neutral pieces
+  (`spki::PublicKeyInfo`: algorithm OID, parameters, key bits), parsed and written. Interpreting the key bits is `x509kit`'s
+  (`docs/notes/spki.md`).
 - Writers for the same containers (DER and PEM), byte-identical to OpenSSL's output for the fixtures.
 - Secret fields wipe on drop (best effort, see `docs/notes/secrets.md`); `Debug` and errors show no key material.
 
@@ -27,14 +30,14 @@ match key::parse_pem(text, Options::default()) {
 
 - **No cryptography** and no dependency on any crypto crate (not on `tlskit`): it does not check that `p * q = n`, that a
   scalar is in range or that a public point lies on its curve. The consumer turns the neutral struct into a key and checks it.
-- **Encrypted keys are refused** (`KeyError::Encrypted`); PBES2 decryption (RFC 8018) is an open row, as are the legacy
-  `Proc-Type` PEM, the `SubjectPublicKeyInfo` container and the Ed25519 and X25519 keys (`ROADMAP.md`, M5).
+- **Encrypted keys are refused** (`KeyError::Encrypted`); PBES2 decryption (RFC 8018) and the legacy `Proc-Type` PEM are
+  open rows that need cryptographic primitives this crate must not contain (`ROADMAP.md` M5, `docs/notes/decryption.md`).
 - Not a certificate parser; `CERTIFICATE` blocks are opaque octets.
 - The wipe of secrets is **best effort**, not a guarantee.
 
 ## Status
 
-Written 2026-12-04. M0 to M4 of `ROADMAP.md` are built and tested; M5 holds four ignored stubs. The tests were
+Written 2026-12-04. M0 to M4 and M6 to M7 of `ROADMAP.md` are built and tested; M5 holds two ignored stubs (decryption). The tests were
 mutation-checked (`docs/notes/mutation.md`). `publish = false` until the crate name is confirmed free. Where this crate
 departs from a SHOULD or a MUST in an RFC, the departure is recorded in `docs/notes/pem.md` and `docs/notes/encodings.md`.
 

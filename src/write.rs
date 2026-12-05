@@ -11,7 +11,7 @@
 
 use crate::der::{self, Buf};
 use crate::error::KeyError;
-use crate::key::{EcPrivate, OtherPrivate, PrivateKey, RsaPrivate};
+use crate::key::{CurvePrivate, EcPrivate, OtherPrivate, PrivateKey, RsaPrivate};
 use crate::label::Label;
 use crate::oids;
 use crate::pem;
@@ -93,58 +93,87 @@ pub fn ec_sec1(key: &EcPrivate) -> Result<Secret, KeyError> {
     Ok(finish(&ec_private_key(key, true)?))
 }
 
+/// What [`pkcs8`] assembles a package from: version, algorithm OID, parameters element, privateKey contents, publicKey.
+type Parts<'a> = (u64, &'a [u8], Option<Buf>, Buf, Option<&'a [u8]>);
+
+/// The pieces of a PKCS #8 package for an RFC 8410 key: no `parameters` (§3¶7), the key wrapped in a
+/// `CurvePrivateKey` OCTET STRING (§7¶5), version 1 when a public key is present (RFC 5958 §2¶15).
+fn curve_parts(k: &CurvePrivate) -> Result<Parts<'_>, KeyError> {
+    if k.private_key.len() != k.kind.private_len() {
+        return Err(KeyError::Invalid(
+            "CurvePrivateKey has the wrong length for its algorithm",
+        ));
+    }
+    if k.public_key
+        .as_ref()
+        .is_some_and(|p| p.len() != k.kind.public_len())
+    {
+        return Err(KeyError::Invalid(
+            "publicKey has the wrong length for its algorithm",
+        ));
+    }
+    Ok((
+        u64::from(k.public_key.is_some()),
+        k.kind.oid(),
+        None,
+        der::wrap(&der::OCTET_STRING, &k.private_key),
+        k.public_key.as_deref(),
+    ))
+}
+
 /// A PKCS #8 `PrivateKeyInfo` (RFC 5958 §2), version 0, or version 1 when an [`OtherPrivate`] has a public key.
 ///
 /// RSA gets `rsaEncryption` with NULL parameters (RFC 8017 A.1¶2); EC gets `id-ecPublicKey` with the curve as
-/// parameters.
+/// parameters; a [`CurvePrivate`] gets its RFC 8410 OID with no parameters and the key wrapped twice (§7¶5), and
+/// version 1 when it carries a public key.
 ///
 /// # Errors
 ///
 /// As [`rsa_pkcs1`] and [`ec_sec1`]; [`KeyError::Invalid`] for an `OtherPrivate` whose OID or `parameters`
-/// element is not valid.
+/// element is not valid, and for a [`CurvePrivate`] whose key or public key has the wrong length.
 pub fn pkcs8(key: &PrivateKey) -> Result<Secret, KeyError> {
-    let (version, alg_oid, params, inner, public): (u64, &[u8], Option<Buf>, Buf, Option<&[u8]>) =
-        match key {
-            PrivateKey::Rsa(k) => {
-                let inner = Buf(rsa_pkcs1(k)?.expose().to_vec());
-                (
-                    0,
-                    oids::RSA_ENCRYPTION,
-                    Some(der::wrap(&der::NULL, &[])),
-                    inner,
-                    None,
-                )
-            }
-            PrivateKey::Ec(k) => (
+    let (version, alg_oid, params, inner, public): Parts<'_> = match key {
+        PrivateKey::Rsa(k) => {
+            let inner = Buf(rsa_pkcs1(k)?.expose().to_vec());
+            (
                 0,
-                oids::EC_PUBLIC_KEY,
-                Some(der::wrap(&der::OID, &k.curve_oid)),
-                ec_private_key(k, false)?,
+                oids::RSA_ENCRYPTION,
+                Some(der::wrap(&der::NULL, &[])),
+                inner,
                 None,
-            ),
-            PrivateKey::Other(OtherPrivate {
-                algorithm_oid,
-                parameters,
-                private_key,
-                public_key,
-            }) => {
-                check_oid(algorithm_oid, "algorithm is not an OBJECT IDENTIFIER")?;
-                let params = match parameters {
-                    Some(p) => {
-                        berkit::tlv::Tlv::parse_exact(p, Mode::Der, &der::LIMITS)?;
-                        Some(Buf(p.clone()))
-                    }
-                    None => None,
-                };
-                (
-                    u64::from(public_key.is_some()),
-                    algorithm_oid.as_slice(),
-                    params,
-                    Buf(private_key.clone()),
-                    public_key.as_deref(),
-                )
-            }
-        };
+            )
+        }
+        PrivateKey::Ec(k) => (
+            0,
+            oids::EC_PUBLIC_KEY,
+            Some(der::wrap(&der::OID, &k.curve_oid)),
+            ec_private_key(k, false)?,
+            None,
+        ),
+        PrivateKey::Curve(k) => curve_parts(k)?,
+        PrivateKey::Other(OtherPrivate {
+            algorithm_oid,
+            parameters,
+            private_key,
+            public_key,
+        }) => {
+            check_oid(algorithm_oid, "algorithm is not an OBJECT IDENTIFIER")?;
+            let params = match parameters {
+                Some(p) => {
+                    berkit::tlv::Tlv::parse_exact(p, Mode::Der, &der::LIMITS)?;
+                    Some(Buf(p.clone()))
+                }
+                None => None,
+            };
+            (
+                u64::from(public_key.is_some()),
+                algorithm_oid.as_slice(),
+                params,
+                Buf(private_key.clone()),
+                public_key.as_deref(),
+            )
+        }
+    };
     let mut alg = Buf::default();
     alg.0.extend_from_slice(&der::wrap(&der::OID, alg_oid).0);
     if let Some(p) = &params {

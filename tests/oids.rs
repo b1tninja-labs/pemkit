@@ -4,7 +4,7 @@
 #![allow(clippy::pedantic)]
 
 use berkit::oid::encode_object_identifier_u64;
-use pemkit::oids::{self, NamedCurve};
+use pemkit::oids::{self, CurveKind, NamedCurve};
 
 fn encode(arcs: &[u64]) -> Vec<u8> {
     let mut out = [0u8; 32];
@@ -46,6 +46,10 @@ fn constants_are_distinct() {
         oids::SECP256R1,
         oids::SECP384R1,
         oids::SECP521R1,
+        oids::ID_X25519,
+        oids::ID_X448,
+        oids::ID_ED25519,
+        oids::ID_ED448,
     ];
     for (i, a) in all.iter().enumerate() {
         for b in &all[i + 1..] {
@@ -77,4 +81,44 @@ fn dotted_text_and_named_curves() {
     assert_eq!(NamedCurve::from_oid(oids::EC_PUBLIC_KEY), None);
     // secp256k1 (RFC 7468 Figure 12) is not one of the five.
     assert_eq!(NamedCurve::from_oid(&[0x2b, 0x81, 0x04, 0x00, 0x0a]), None);
+}
+
+#[test]
+fn rfc_8410_arcs_encode_to_the_constants() {
+    // RFC 8410 §3¶10 and §9¶8, ¶9: id-edwards-curve-algs = { 1 3 101 }, then 110, 111, 112, 113.
+    assert_eq!(encode(&[1, 3, 101]), [0x2b, 0x65]);
+    assert_eq!(encode(&[1, 3, 101, 110]), oids::ID_X25519);
+    assert_eq!(encode(&[1, 3, 101, 111]), oids::ID_X448);
+    assert_eq!(encode(&[1, 3, 101, 112]), oids::ID_ED25519);
+    assert_eq!(encode(&[1, 3, 101, 113]), oids::ID_ED448);
+    assert_eq!(oids::dotted(oids::ID_ED448).as_deref(), Some("1.3.101.113"));
+}
+
+#[test]
+fn curve_kinds_know_their_oids_lengths_and_names() {
+    // (kind, OID, key octets: RFC 7748 §6.1¶2 and §6.2¶2 for X25519 and X448, RFC 8032 §5.1.5¶1 and §5.2.5¶1 for
+    // Ed25519 and Ed448, name)
+    let all = [
+        (CurveKind::X25519, oids::ID_X25519, 32, "X25519"),
+        (CurveKind::X448, oids::ID_X448, 56, "X448"),
+        (CurveKind::Ed25519, oids::ID_ED25519, 32, "Ed25519"),
+        (CurveKind::Ed448, oids::ID_ED448, 57, "Ed448"),
+    ];
+    for (kind, o, len, name) in all {
+        assert_eq!(CurveKind::from_oid(o), Some(kind));
+        assert_eq!(kind.oid(), o);
+        assert_eq!(kind.private_len(), len);
+        assert_eq!(kind.public_len(), len);
+        assert_eq!(kind.name(), name);
+    }
+    for not in [
+        &[0x2b, 0x65][..],
+        &[0x2b, 0x65, 0x72],
+        &[0x2b, 0x65, 0x6d],
+        oids::EC_PUBLIC_KEY,
+        oids::RSA_ENCRYPTION,
+        &[],
+    ] {
+        assert_eq!(CurveKind::from_oid(not), None, "{not:02x?}");
+    }
 }

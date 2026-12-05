@@ -30,6 +30,9 @@ pub enum Label {
     AttributeCertificate,
     /// `PUBLIC KEY`: a `SubjectPublicKeyInfo`, RFC 7468 §13.
     PublicKey,
+    /// `RSA PUBLIC KEY`: a PKCS #1 `RSAPublicKey` (RFC 8017 A.1.1; the label is OpenSSL convention, unverified against
+    /// an RFC).
+    RsaPublicKey,
     /// `RSA PRIVATE KEY`: a PKCS #1 `RSAPrivateKey` (OpenSSL convention, unverified against an RFC).
     RsaPrivateKey,
     /// `EC PRIVATE KEY`: an `ECPrivateKey`, RFC 5915 §4¶4.
@@ -52,6 +55,7 @@ impl Label {
             "ENCRYPTED PRIVATE KEY" => Self::EncryptedPrivateKey,
             "ATTRIBUTE CERTIFICATE" => Self::AttributeCertificate,
             "PUBLIC KEY" => Self::PublicKey,
+            "RSA PUBLIC KEY" => Self::RsaPublicKey,
             "RSA PRIVATE KEY" => Self::RsaPrivateKey,
             "EC PRIVATE KEY" => Self::EcPrivateKey,
             _ => Self::Other,
@@ -71,6 +75,7 @@ impl Label {
             Self::EncryptedPrivateKey => "ENCRYPTED PRIVATE KEY",
             Self::AttributeCertificate => "ATTRIBUTE CERTIFICATE",
             Self::PublicKey => "PUBLIC KEY",
+            Self::RsaPublicKey => "RSA PUBLIC KEY",
             Self::RsaPrivateKey => "RSA PRIVATE KEY",
             Self::EcPrivateKey => "EC PRIVATE KEY",
             Self::Other => return None,
