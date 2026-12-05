@@ -39,6 +39,15 @@ tests; `encrypted` holds the two core-side boundary tests of the decryption extr
 (`tests/roadmap_rows.rs`). Gates: run from `extras/pemkit-crypt`, the same five as the core (fmt, clippy, test, doc, `cargo +1.85
 build`); CI has an `extras` job. `docs/notes/pemkit-crypt.md` is the record.
 
+## The command line package
+
+`extras/pemkit-cli` is the third package: the binary `pemkit` (`src/main.rs`) over a library of the same code (`lib`, `args`,
+`io`, `input`, `describe`, `inspect`, `check`, `fingerprint`, `convert`, `decrypt`), its own `Cargo.toml` with an empty
+`[workspace]` table and `tests/` (`golden`, `secrets`, `hostile`, `common/`; it reads the fixtures of `tests/data` and of
+`extras/pemkit-crypt/tests/data`, so it carries none). A Test cell names its tests `pemkit-cli/<file>::<test>`. `docs/cli.md`
+is its manual, `docs/notes/mutations-cli.md` its mutation record, CI has a `cli` job. `docs/publishing.md` and
+`docs/notes/packaging.md` describe the release setup (prepared, not run).
+
 ## Notes
 
 Every file under `docs/notes` is listed here (`tests/docs_sync.rs` fails otherwise).
@@ -60,3 +69,5 @@ Every file under `docs/notes` is listed here (`tests/docs_sync.rs` fails otherwi
 | `decryption.md` | the decryption analysis: the primitives it needs, what is an RFC and what is OpenSSL's format (the rows are now built, see the next row) |
 | `pemkit-crypt.md` | the decryption extra `extras/pemkit-crypt`: design, API, refusals, wrong-password rule, iteration cap, what is and is not constant time |
 | `mutations-crypt.md` | the mutation record of `extras/pemkit-crypt` (one mutant at a time, 120 s cap) |
+| `mutations-cli.md` | the mutation record of `extras/pemkit-cli` (21 mutants, one at a time, 120 s cap) |
+| `packaging.md` | the crates.io preparation: manifest fields, the `cargo package --list` of the core and the CLI, the path dependencies to convert and the publish order |

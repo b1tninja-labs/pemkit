@@ -17,14 +17,38 @@ I/O and no third-party dependency. The one dependency is the sibling crate `berk
 - Secret fields wipe on drop (best effort, see `docs/notes/secrets.md`); `Debug` and errors show no key material.
 
 ```rust
-use pemkit::key::{self, Options};
+use pemkit::oids::CurveKind;
+use pemkit::{CurvePrivate, PrivateKey, key, pem, write};
 
-let text = "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n";
-match key::parse_pem(text, Options::default()) {
-    Ok(pemkit::PrivateKey::Ec(k)) => println!("curve OID octets: {:02x?}", k.curve_oid),
-    Ok(_) | Err(_) => {}
+// Write a PKCS #8 key as PEM text (a placeholder Ed25519 key of 32 equal octets, built from neutral parts).
+let key = PrivateKey::Curve(CurvePrivate {
+    kind: CurveKind::Ed25519,
+    private_key: vec![7; 32],
+    public_key: None,
+});
+let text = write::pkcs8_pem(&key)?;
+assert!(text.starts_with("-----BEGIN PRIVATE KEY-----
+"));
+
+// Decode the PEM block: the label and the DER octets inside (RFC 7468).
+let block = pem::parse_one(&text)?;
+assert_eq!(block.label, "PRIVATE KEY");
+
+// Read the PKCS #8 DER back into a neutral struct. `Debug` shows the kind and never the key octets.
+match key::parse_pkcs8(&block.data, key::Encoding::Der)? {
+    PrivateKey::Curve(k) => assert_eq!(k.kind, CurveKind::Ed25519),
+    other => panic!("unexpected key: {other:?}"),
 }
+# Ok::<(), Box<dyn std::error::Error>>(())
 ```
+
+`key::parse_pem(text, key::Options::default())` does the last two steps for a PEM text holding a key and skips other blocks (a
+certificate in a bundle). The example is compiled as a doc test (`src/lib.rs`).
+
+## Command line
+
+`extras/pemkit-cli` builds the `pemkit` tool over this crate: `inspect`, `convert`, `decrypt`, `fingerprint` and `check`
+(`docs/cli.md`). It is a separate package and is not part of the published library.
 
 ## What it does not do
 
@@ -44,12 +68,14 @@ departs from a SHOULD or a MUST in an RFC, the departure is recorded in `docs/no
 
 ## Develop
 
-    cargo fmt --check
-    cargo clippy --all-targets -- -D warnings
-    cargo test
-    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
-    cargo build
-    cargo +1.85 build
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+cargo build
+cargo +1.85 build
+```
 
 `berkit` must be checked out beside this directory (`../berkit`); see `AGENTS.md`. Minimum supported Rust version: 1.85
 (`docs/msrv.md`). Contributing: `CONTRIBUTING.md`.

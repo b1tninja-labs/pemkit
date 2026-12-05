@@ -99,3 +99,36 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.85
       - run: cargo build
         working-directory: pemkit/extras/pemkit-crypt
+  # The command line (`pemkit`): a third detached package, same side-by-side checkouts as the extras job. Its tests run
+  # the built binary on the repository's own fixtures.
+  cli:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pemkit
+      - uses: actions/checkout@v4
+        with:
+          repository: b1tninja-labs/berkit
+          path: berkit
+      - uses: actions/checkout@v4
+        with:
+          repository: b1tninja-labs/tlskit
+          path: tlskit
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+        working-directory: pemkit/extras/pemkit-cli
+      - run: cargo clippy --all-targets -- -D warnings
+        working-directory: pemkit/extras/pemkit-cli
+      - run: cargo test
+        working-directory: pemkit/extras/pemkit-cli
+      - run: cargo doc --no-deps
+        working-directory: pemkit/extras/pemkit-cli
+        env:
+          RUSTDOCFLAGS: -D warnings
+      # The declared minimum supported Rust version (the package's rust-version is the core's).
+      - uses: dtolnay/rust-toolchain@1.85
+      - run: cargo build
+        working-directory: pemkit/extras/pemkit-cli

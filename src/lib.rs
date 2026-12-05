@@ -18,6 +18,35 @@
 //! | [`der`] | the berkit types in this crate's signatures ([`DerError`], `ErrorClass`, `Mode`), re-exported so a consumer needs no direct berkit dependency |
 //! | [`error`] | typed errors that never carry input octets |
 //!
+//! # `no_std` and the minimum Rust version
+//!
+//! The crate is `#![no_std]` and uses `alloc`; it never names `std`, so it builds for targets with no operating system
+//! (CI builds it for `thumbv7em-none-eabi` and `x86_64-unknown-none`). The minimum supported Rust version is 1.85
+//! (edition 2024), tested by a CI job; raising it is announced, never silent (`docs/msrv.md`). `unsafe` is forbidden.
+//!
+//! # Example
+//!
+//! Write a PKCS #8 key as PEM, decode the PEM block, read the key back:
+//!
+//! ```
+//! use pemkit::oids::CurveKind;
+//! use pemkit::{CurvePrivate, PrivateKey, key, pem, write};
+//!
+//! let key = PrivateKey::Curve(CurvePrivate {
+//!     kind: CurveKind::Ed25519,
+//!     private_key: vec![7; 32],
+//!     public_key: None,
+//! });
+//! let text = write::pkcs8_pem(&key)?;
+//! let block = pem::parse_one(&text)?;
+//! assert_eq!(block.label, "PRIVATE KEY");
+//! match key::parse_pkcs8(&block.data, key::Encoding::Der)? {
+//!     PrivateKey::Curve(k) => assert_eq!(k.kind, CurveKind::Ed25519),
+//!     other => panic!("unexpected key: {other:?}"),
+//! }
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
 //! Encrypted private keys are refused ([`KeyError::Encrypted`]); see `ROADMAP.md` for the open decryption row.
 //!
 //! ```
@@ -30,6 +59,11 @@
 #![no_std]
 
 extern crate alloc;
+
+// The README's example is compiled as a doc test too, so it cannot drift from the API.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
 
 pub mod base64;
 pub mod der;

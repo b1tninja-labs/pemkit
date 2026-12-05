@@ -22,9 +22,11 @@ const ROADMAP: &str = include_str!("../ROADMAP.md");
 
 /// A module written `pemkit-crypt/<file>` in a Test cell is `extras/pemkit-crypt/tests/<file>.rs`: the decryption
 /// extra is a separate package (it needs tlskit, which the core must not name), and its tests live in its own
-/// directory.
-const MEMBER_PREFIX: &str = "pemkit-crypt/";
-const MEMBER_TESTS: &str = "extras/pemkit-crypt/tests";
+/// directory. `pemkit-cli/<file>` is `extras/pemkit-cli/tests/<file>.rs`, the command line package, in the same way.
+const MEMBERS: &[(&str, &str)] = &[
+    ("pemkit-crypt/", "extras/pemkit-crypt/tests"),
+    ("pemkit-cli/", "extras/pemkit-cli/tests"),
+];
 
 /// Rows whose Test cell may say `review, no test` instead of naming a test. None.
 const REVIEW_ONLY: &[&str] = &[];
@@ -343,9 +345,13 @@ fn read_test_file(
     module: &str,
     cache: &mut BTreeMap<String, Option<String>>,
 ) -> Option<String> {
-    // `pemkit-crypt/<file>` names a test of the extra package, `extras/pemkit-crypt/tests/<file>.rs`.
-    let path = match module.strip_prefix(MEMBER_PREFIX) {
-        Some(file) => root.join(MEMBER_TESTS).join(format!("{file}.rs")),
+    // `pemkit-crypt/<file>` names a test of the extra package, `extras/pemkit-crypt/tests/<file>.rs`; the same for
+    // `pemkit-cli/<file>`.
+    let member = MEMBERS
+        .iter()
+        .find_map(|(prefix, dir)| module.strip_prefix(prefix).map(|file| (dir, file)));
+    let path = match member {
+        Some((dir, file)) => root.join(dir).join(format!("{file}.rs")),
         None => root.join("tests").join(format!("{module}.rs")),
     };
     cache
@@ -671,6 +677,17 @@ fn member_qualified_tests_are_read_from_the_extra_package() {
     assert!(read_test_file(root, "pbes2", &mut cache).is_none());
     // A prefix is a prefix of the whole module name, not a substring.
     assert!(read_test_file(root, "xpemkit-crypt/pbes2", &mut cache).is_none());
+    // The command line package has its own directory, and the two prefixes are not interchangeable.
+    let golden = read_test_file(root, "pemkit-cli/golden", &mut cache).expect("golden.rs");
+    let f = find_fn(
+        &golden,
+        "inspect_describes_every_fixture_without_key_material",
+    )
+    .expect("the inspect test");
+    assert!(f.has_test_attr && !f.ignored);
+    assert!(read_test_file(root, "pemkit-crypt/golden", &mut cache).is_none());
+    assert!(read_test_file(root, "pemkit-cli/pbes2", &mut cache).is_none());
+    assert!(read_test_file(root, "golden", &mut cache).is_none());
 }
 
 #[test]
