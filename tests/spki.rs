@@ -315,6 +315,12 @@ fn an_rsa_public_key_block_and_bundles_of_public_keys() {
         );
     }
 
+    // An indefinite length is BER only, here too.
+    let ber = indefinite(0x30, &[&n, &int(&[1, 0, 1])]);
+    assert!(spki::parse_rsa_public(&ber, Encoding::Der).is_err());
+    let k = spki::parse_rsa_public(&ber, Encoding::Ber).unwrap();
+    assert_eq!((k.n, k.e), (unhex(RSA_N), vec![1, 0, 1]));
+
     // Bundles: the other blocks (certificate, private keys) are skipped, order is kept, public blocks of both
     // labels are read.
     let bundle = [
@@ -350,6 +356,12 @@ fn an_rsa_public_key_block_and_bundles_of_public_keys() {
     // A damaged public block is an error, not a skip.
     let damaged = RFC8410_ED25519_PUBLIC.replace("AyEA", "AyEB");
     assert!(spki::parse_pem(&damaged, Options::default()).is_err());
+    // The error says what is missing.
+    let msg = KeyError::NoPublicKey.to_string();
+    assert!(
+        msg.contains("public key") && !msg.contains("private"),
+        "{msg}"
+    );
     // Labels.
     assert_eq!(Label::of("PUBLIC KEY"), Label::PublicKey);
     assert_eq!(Label::of("RSA PUBLIC KEY"), Label::RsaPublicKey);

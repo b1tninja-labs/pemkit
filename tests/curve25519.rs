@@ -284,6 +284,14 @@ fn ber_reads_a_constructed_wrapper_and_der_does_not() {
         panic!()
     };
     assert_eq!(c.private_key, k25);
+    // The CurvePrivateKey with a non-minimal length (`04 81 20 ...`): BER reads it, DER refuses it.
+    let non_minimal = [&[0x04u8, 0x81, 0x20][..], &k25].concat();
+    let der_nm = seq(&[&int(&[0]), &alg, &octets(&non_minimal)]);
+    assert!(key::parse_pkcs8(&der_nm, Encoding::Der).is_err());
+    let PrivateKey::Curve(c) = key::parse_pkcs8(&der_nm, Encoding::Ber).unwrap() else {
+        panic!()
+    };
+    assert_eq!(c.private_key, k25);
     // Through PEM options.
     let text = pem::encode("PRIVATE KEY", &der).unwrap();
     assert!(key::parse_pem(&text, Options::default()).is_err());

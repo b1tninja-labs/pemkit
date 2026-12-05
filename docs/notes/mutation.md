@@ -134,3 +134,76 @@ Not mutation-tested: the wipe itself and its call sites (`Drop` impls, Z6, Z7: n
 | R7 | `ROADMAP.md` | `Depends on: nothing. \| RFC 4648 §4, §10 (read)` to `Depends on: encrypted::pbes2_decrypts_an_encrypted_pkcs8_key. \| RFC 4...` | killed | `dependency_check_rejects_a_forward_edge`, `roadmap_rows_match_the_test_suite` |
 | R8 | `tests/curve25519.rs` | `fn edwards_and_montgomery_keys_load_and_write()` to `fn orphan_stub_a()` | killed | `roadmap_rows_match_the_test_suite` |
 | R9 | `tests/roadmap_rows.rs` | `0x5A82_7999` to `0x5A82_799A` | killed | `derived_id_matches_the_projecthub_rule`, `sha1_matches_the_rfc_3174_vectors` |
+
+
+## Second record: the RFC 8410 keys, the `spki` module and the new labels (2026-12-04)
+
+Same method (one mutant at a time on the real file, `cargo test --no-fail-fast` under a 120 s cap, the file restored byte for
+byte, own `CARGO_TARGET_DIR` `D:/temp/claude/pemmore/mutt`, harness `D:/temp/claude/pemmore/mut.py` outside the repository).
+52 mutants: 49 killed on the first run, **3 survived** and were killed after a test was added (below); none survives now.
+The kill lists are cut at the first three tests.
+
+| Survivor | Why, and the test added |
+|---|---|
+| C8 the inner `CurvePrivateKey` parsed in BER mode inside a DER read | no test fed a non-minimal length to the inner element; `curve25519::ber_reads_a_constructed_wrapper_and_der_does_not` now does (`04 81 20 <32>`: BER reads it, DER refuses) |
+| S11 the bare `RSAPublicKey` parsed in BER mode inside a DER read | no test fed an indefinite length; `spki::an_rsa_public_key_block_and_bundles_of_public_keys` now does |
+| E1 the text of `KeyError::NoPublicKey` copied from `NoKey` | `Display` was not compared; the same test now checks it names a public key |
+
+Not mutation-tested: the `Drop` of `CurvePrivate` (the wipe is unobservable from safe code, as recorded above for the other key
+types), the `README` and doc text, the ignored stubs of the two open decryption rows, and the CI builds. The hostile and no-leak
+tests were exercised through the mutants that reach them (C2, C3 by the sweep; C9, C10 by the no-leak test).
+
+| Mutant | File | Mutation | Result | Killed by |
+|---|---|---|---|---|
+| C1 | `src/key.rs` | `if params.is_some() { return Err(KeyError::Invalid( "the ...` to `if false { return Err(KeyError::Invalid( "the parameters ...` | killed | `curve_keys_are_refused_when_malformed`, `curve_keys_show_no_key_material` |
+| C2 | `src/key.rs` | `if key.len() != kind.private_len() {` to `if key.len() > kind.private_len() {` | killed | `curve_and_public_key_parsers_survive_depth_bombs_shapes_and_lengths`, `curve_keys_are_refused_when_malformed`, `curve_keys_show_no_key_material` |
+| C3 | `src/key.rs` | `if key.len() != kind.private_len() {` to `if key.len() < kind.private_len() {` | killed | `curve_and_public_key_parsers_survive_depth_bombs_shapes_and_lengths`, `curve_keys_are_refused_when_malformed` |
+| C4 | `src/key.rs` | `public_key.is_some_and(\|p\| p.len() != kind.public_len())` to `public_key.is_some_and(\|p\| p.len() > kind.public_len())` | killed | `curve_keys_are_refused_when_malformed`, `curve_keys_show_no_key_material` |
+| C5 | `src/key.rs` | `public_key.is_some_and(\|p\| p.len() != kind.public_len())` to `public_key.is_some_and(\|p\| p.len() < kind.public_len())` | killed | `curve_keys_are_refused_when_malformed` |
+| C6 | `src/key.rs` | `let key = der::octet_string(&wrapped, mode, "CurvePrivate...` to `let key = crate::zeroize::Secret::new(inner.to_vec()); le...` | killed | `a_public_key_makes_version_one_and_round_trips`, `ber_reads_a_constructed_wrapper_and_der_does_not`, `curve_and_public_key_parsers_survive_depth_bombs_shapes_and_lengths` |
+| C7 | `src/key.rs` | `if let Some(kind) = oids::CurveKind::from_oid(alg_oid) {` to `if false { let kind = oids::CurveKind::X448;` | killed | `a_public_key_makes_version_one_and_round_trips`, `ber_reads_a_constructed_wrapper_and_der_does_not`, `curve_and_public_key_parsers_survive_depth_bombs_shapes_and_lengths` |
+| C8 | `src/key.rs` | `let wrapped = der::parse_exact(inner, mode)?;` to `let wrapped = der::parse_exact(inner, Mode::Ber)?;` | SURVIVED, then killed after a test was added | `ber_reads_a_constructed_wrapper_and_der_does_not` |
+| C9 | `src/key.rs` | `self.public_key.is_some() )` to `alloc::format!("{:?}", self.private_key) )` | killed | `curve_keys_show_no_key_material` |
+| C10 | `src/key.rs` | `"CurvePrivate {{ kind: {:?}, has_public_key: {}, .. }}", ...` to `"CurvePrivate {{ kind: {:?}, has_public_key: {}, .. }}", ...` | killed | `curve_keys_show_no_key_material` |
+| O1 | `src/oids.rs` | `pub const ID_X25519: &[u8] = &[0x2b, 0x65, 0x6e];` to `pub const ID_X25519: &[u8] = &[0x2b, 0x65, 0x6f];` | killed | `a_public_key_makes_version_one_and_round_trips`, `constants_are_distinct`, `curve_and_public_key_parsers_survive_depth_bombs_shapes_and_lengths` |
+| O2 | `src/oids.rs` | `Self::X448 => 56,` to `Self::X448 => 55,` | killed | `a_public_key_makes_version_one_and_round_trips`, `curve_keys_are_refused_when_malformed`, `curve_keys_in_a_bundle_are_found_in_order` |
+| O3 | `src/oids.rs` | `Self::Ed448 => 57,` to `Self::Ed448 => 56,` | killed | `a_public_key_makes_version_one_and_round_trips`, `curve_keys_are_refused_when_malformed`, `curve_keys_show_no_key_material` |
+| O4 | `src/oids.rs` | `Self::X25519 \| Self::Ed25519 => 32,` to `Self::X25519 \| Self::Ed25519 => 33,` | killed | `a_public_key_makes_version_one_and_round_trips`, `ber_reads_a_constructed_wrapper_and_der_does_not`, `curve_and_public_key_parsers_survive_depth_bombs_shapes_and_lengths` |
+| O5 | `src/oids.rs` | `self.private_len() }` to `self.private_len() + 1 }` | killed | `a_public_key_makes_version_one_and_round_trips`, `curve_keys_are_refused_when_malformed`, `curve_keys_show_no_key_material` |
+| O6 | `src/oids.rs` | `c if c == ID_X448 => Self::X448,` to `c if c == ID_X448 => Self::X25519,` | killed | `a_public_key_makes_version_one_and_round_trips`, `curve_and_public_key_parsers_survive_depth_bombs_shapes_and_lengths`, `curve_keys_are_refused_when_malformed` |
+| O7 | `src/oids.rs` | `Self::Ed448 => ID_ED448,` to `Self::Ed448 => ID_ED25519,` | killed | `a_public_key_makes_version_one_and_round_trips`, `curve_kinds_know_their_oids_lengths_and_names`, `curve_writers_refuse_what_cannot_be_encoded` |
+| O8 | `src/oids.rs` | `Self::Ed25519 => "Ed25519",` to `Self::Ed25519 => "Ed448",` | killed | `curve_keys_show_no_key_material`, `curve_kinds_know_their_oids_lengths_and_names` |
+| O9 | `src/oids.rs` | `pub const ID_ED448: &[u8] = &[0x2b, 0x65, 0x71];` to `pub const ID_ED448: &[u8] = &[0x2b, 0x65, 0x72];` | killed | `a_public_key_makes_version_one_and_round_trips`, `curve_keys_show_no_key_material`, `curve_kinds_know_their_oids_lengths_and_names` |
+| W1 | `src/write.rs` | `u64::from(k.public_key.is_some()),` to `0,` | killed | `a_public_key_makes_version_one_and_round_trips`, `curve_writers_refuse_what_cannot_be_encoded`, `edwards_and_montgomery_keys_load_and_write` |
+| W2 | `src/write.rs` | `if k.private_key.len() != k.kind.private_len() {` to `if false {` | killed | `curve_keys_show_no_key_material`, `curve_writers_refuse_what_cannot_be_encoded` |
+| W3 | `src/write.rs` | `.is_some_and(\|p\| p.len() != k.kind.public_len())` to `.is_some_and(\|_\| false)` | killed | `curve_writers_refuse_what_cannot_be_encoded` |
+| W4 | `src/write.rs` | `k.kind.oid(), None,` to `k.kind.oid(), Some(der::wrap(&der::NULL, &[])),` | killed | `a_public_key_makes_version_one_and_round_trips`, `curve_writers_refuse_what_cannot_be_encoded`, `edwards_and_montgomery_keys_load_and_write` |
+| W5 | `src/write.rs` | `der::wrap(&der::OCTET_STRING, &k.private_key),` to `Buf(k.private_key.clone()),` | killed | `a_public_key_makes_version_one_and_round_trips`, `curve_writers_refuse_what_cannot_be_encoded`, `edwards_and_montgomery_keys_load_and_write` |
+| W6 | `src/write.rs` | `PrivateKey::Curve(k) => curve_parts(k)?,` to `PrivateKey::Curve(k) => { let mut p = curve_parts(k)?; p....` | killed | `a_public_key_makes_version_one_and_round_trips`, `curve_writers_refuse_what_cannot_be_encoded`, `edwards_and_montgomery_keys_load_and_write` |
+| S1 | `src/spki.rs` | `let [alg, bits] = kids.as_slice() else {` to `let [alg, bits, ..] = kids.as_slice() else {` | killed | `spki_refusals` |
+| S2 | `src/spki.rs` | `Some(p.encoding().to_vec()),` to `Some(p.content().to_vec()),` | killed | `a_subject_public_key_info_parses_and_writes`, `an_rsa_public_key_block_and_bundles_of_public_keys`, `any_algorithm_round_trips_with_keys_of_every_length_class` |
+| S3 | `src/spki.rs` | `let key = der::whole_octets_bit_string(bits, "subjectPubl...` to `let key = der::primitive(bits, der::BIT_STRING, "subjectP...` | killed | `an_rsa_public_key_block_and_bundles_of_public_keys`, `spki_refusals` |
+| S4 | `src/spki.rs` | `if !nonzero(n) \|\| !nonzero(e) {` to `if false {` | killed | `an_rsa_public_key_block_and_bundles_of_public_keys` |
+| S5 | `src/spki.rs` | `let [n, e] = kids.as_slice() else {` to `let [n, e, ..] = kids.as_slice() else {` | killed | `an_rsa_public_key_block_and_bundles_of_public_keys` |
+| S6 | `src/spki.rs` | `Label::RsaPublicKey => Some(PublicKeyInfo::from_rsa(&pars...` to `Label::RsaPublicKey => None,` | killed | `an_rsa_public_key_block_and_bundles_of_public_keys` |
+| S7 | `src/spki.rs` | `Label::PublicKey => Some(parse_der(data, enc)?),` to `Label::PublicKey => None,` | killed | `a_subject_public_key_info_parses_and_writes`, `an_rsa_public_key_block_and_bundles_of_public_keys`, `any_algorithm_round_trips_with_keys_of_every_length_class` |
+| S8 | `src/spki.rs` | `if keys.is_empty() { return Err(KeyError::NoPublicKey);` to `if false { return Err(KeyError::NoPublicKey);` | killed | `an_rsa_public_key_block_and_bundles_of_public_keys` |
+| S9 | `src/spki.rs` | `[o] => (der::oid(o, "algorithm is not an OBJECT IDENTIFIE...` to `[o] => (der::oid(o, "algorithm is not an OBJECT IDENTIFIE...` | killed | `a_subject_public_key_info_parses_and_writes`, `any_algorithm_round_trips_with_keys_of_every_length_class`, `the_public_keys_openssl_wrote_round_trip_byte_for_byte` |
+| S10 | `src/spki.rs` | `let top = der::parse_exact(data, enc.mode())?; let kids =...` to `let top = der::parse_exact(data, Mode::Ber)?; let kids = ...` | killed | `spki_refusals` |
+| S11 | `src/spki.rs` | `let top = der::parse_exact(data, enc.mode())?; let kids =...` to `let top = der::parse_exact(data, Mode::Ber)?; let kids = ...` | SURVIVED, then killed after a test was added | `an_rsa_public_key_block_and_bundles_of_public_keys` |
+| S12 | `src/spki.rs` | `if info.key_bits.is_empty() {` to `if false {` | killed | `spki_writers_refuse_what_cannot_be_encoded` |
+| S13 | `src/spki.rs` | `check_oid(&info.algorithm_oid, "algorithm is not an OBJEC...` to `if info` | killed | `spki_writers_refuse_what_cannot_be_encoded` |
+| S14 | `src/spki.rs` | `berkit::tlv::Tlv::parse_exact(p, Mode::Der, &der::LIMITS)...` to `` | killed | `spki_writers_refuse_what_cannot_be_encoded` |
+| S15 | `src/spki.rs` | `let mut bits = alloc::vec![0u8]; bits.extend_from_slice(&...` to `let mut bits = alloc::vec![1u8]; bits.extend_from_slice(&...` | killed | `a_subject_public_key_info_parses_and_writes`, `any_algorithm_round_trips_with_keys_of_every_length_class`, `public_keys_are_built_from_neutral_parts` |
+| S16 | `src/spki.rs` | `parameters: Some(der::wrap(&der::NULL, &[]).0.clone()),` to `parameters: None,` | killed | `an_rsa_public_key_block_and_bundles_of_public_keys`, `public_keys_are_built_from_neutral_parts` |
+| S17 | `src/spki.rs` | `parameters: Some(der::wrap(&der::OID, curve_oid).0.clone()),` to `parameters: None,` | killed | `public_keys_are_built_from_neutral_parts` |
+| S18 | `src/spki.rs` | `if !matches!(point.first(), Some(0x02..=0x04)) {` to `if false {` | killed | `public_keys_are_built_from_neutral_parts` |
+| S19 | `src/spki.rs` | `check_oid(curve_oid, "EC curve is not an OBJECT IDENTIFIE...` to `` | killed | `public_keys_are_built_from_neutral_parts` |
+| S20 | `src/spki.rs` | `if key.len() != kind.public_len() {` to `if key.len() > kind.public_len() {` | killed | `public_keys_are_built_from_neutral_parts` |
+| S21 | `src/spki.rs` | `if !nonzero(&key.n) \|\| !nonzero(&key.e) {` to `if false {` | killed | `public_keys_are_built_from_neutral_parts` |
+| S22 | `src/spki.rs` | `if key.len() != kind.public_len() {` to `if key.len() < kind.public_len() {` | killed | `public_keys_are_built_from_neutral_parts` |
+| S23 | `src/spki.rs` | `algorithm_oid: oids::RSA_ENCRYPTION.to_vec(),` to `algorithm_oid: oids::EC_PUBLIC_KEY.to_vec(),` | killed | `an_rsa_public_key_block_and_bundles_of_public_keys`, `public_keys_are_built_from_neutral_parts` |
+| L1 | `src/label.rs` | `"RSA PUBLIC KEY" => Self::RsaPublicKey,` to `"RSA PUBLIC KEY" => Self::PublicKey,` | killed | `an_rsa_public_key_block_and_bundles_of_public_keys` |
+| L2 | `src/label.rs` | `Self::RsaPublicKey => "RSA PUBLIC KEY",` to `Self::RsaPublicKey => "RSA PRIVATE KEY",` | killed | `an_rsa_public_key_block_and_bundles_of_public_keys`, `public_keys_are_built_from_neutral_parts` |
+| L3 | `src/label.rs` | `Self::PrivateKey \| Self::EncryptedPrivateKey \| Self::Rs...` to `Self::PrivateKey \| Self::EncryptedPrivateKey \| Self::Rs...` | killed | `an_rsa_public_key_block_and_bundles_of_public_keys` |
+| E1 | `src/error.rs` | `Self::NoPublicKey => f.write_str("no public key block in ...` to `Self::NoPublicKey => f.write_str("no private key block in...` | SURVIVED, then killed after a test was added | `an_rsa_public_key_block_and_bundles_of_public_keys` |
