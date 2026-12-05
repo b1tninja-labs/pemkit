@@ -59,3 +59,13 @@ yanked, so the dry run and the approval are the safety.
 `release.yml` pins `actions/checkout` v6, `rust-lang/crates-io-auth-action` v1.0.6 and `dtolnay/rust-toolchain` (stable
 branch) to the same commits as the template; the pins were copied, not re-looked-up. `ci.yml` still uses floating tags and was
 left untouched.
+
+## Exact commands (prepared 2026-12-05, not run)
+
+State: `berkit = { version = "0.1.0", path = "../berkit/crates/berkit" }`; `publish = false` is still set and is removed in a
+separate commit only when pemkit's turn comes.
+
+`cargo package` fails today only because `berkit` is not on crates.io (`no matching package named berkit found`). After `berkit`
+0.1.0 is indexed: remove `publish = false`, commit, push, then from a clean checkout of `main`: `cargo package` (verifies the
+packaged build) and `cargo publish`. The detached extras (`pemkit-crypt`, `pemkit-cli`) are not published from here; they depend
+on `tlskit` and need it indexed first.
