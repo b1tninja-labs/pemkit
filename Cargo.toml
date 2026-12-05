@@ -12,7 +12,6 @@ categories = ["encoding", "cryptography", "no-std"]
 # The published package is the library, its README and its licence, nothing else: no fixtures (the tests carry
 # throwaway private keys and encrypted keys), no extras, no notes. `docs/notes/packaging.md` records the list.
 include = ["src/**/*.rs", "README.md", "LICENSE", "Cargo.toml"]
-publish = false # remove once the name is confirmed free: python names.py --crates pemkit
 
 [lints.rust]
 unsafe_code = "forbid"
