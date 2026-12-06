@@ -71,3 +71,7 @@ Every file under `docs/notes` is listed here (`tests/docs_sync.rs` fails otherwi
 | `mutations-crypt.md` | the mutation record of `extras/pemkit-crypt` (one mutant at a time, 120 s cap) |
 | `mutations-cli.md` | the mutation record of `extras/pemkit-cli` (21 mutants, one at a time, 120 s cap) |
 | `packaging.md` | the crates.io preparation: manifest fields, the `cargo package --list` of the core and the CLI, the path dependencies to convert and the publish order |
+
+## Post-quantum (2026-12-06)
+
+`src/pq.rs`: `PqKind`, `SlhDsaSet`, `PqSecret`, `PqPrivate` and `PrivateKey::Pq`; `spki::PublicKeyInfo::from_pq`. `tests/pq.rs`. Notes: `pq.md` (the shapes and the decision to add a variant) and `mutations-pq.md` (the mutants), under `docs/notes`.

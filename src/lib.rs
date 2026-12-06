@@ -10,6 +10,7 @@
 //! | Module | What |
 //! |---|---|
 //! | [`base64`], [`pem`], [`label`] | strict base64 and RFC 7468 text, many blocks per text, decode and encode, labels |
+//! | [`pq`] | ML-DSA, ML-KEM and SLH-DSA private keys (RFC 9881, 9935, 9909) as [`PrivateKey::Pq`]: seed, expanded or both |
 //! | [`key`] | PKCS #8, PKCS #1 and SEC1 private keys into neutral structs; strict DER by default, BER on request |
 //! | [`mod@write`] | the same containers back to DER and PEM |
 //! | [`spki`] | the stand-alone `SubjectPublicKeyInfo` (`PUBLIC KEY`) and bare `RSAPublicKey` as neutral pieces, parsed and written; typed key interpretation is `x509kit`'s |
@@ -71,6 +72,7 @@ pub mod key;
 pub mod label;
 pub mod oids;
 pub mod pem;
+pub mod pq;
 pub mod spki;
 pub mod write;
 pub mod zeroize;
@@ -79,6 +81,7 @@ pub use der::Error as DerError;
 pub use error::{KeyError, PemError};
 pub use key::{CurvePrivate, EcPrivate, Encoding, OtherPrivate, PrivateKey, RsaPrivate};
 pub use label::Label;
+pub use pq::PqPrivate;
 
 /// The name of this crate, as Cargo knows it.
 #[must_use]

@@ -20,6 +20,7 @@ use crate::key::{Encoding, Options, read_blocks};
 use crate::label::Label;
 use crate::oids::{self, CurveKind};
 use crate::pem;
+use crate::pq::PqKind;
 use alloc::string::String;
 use alloc::vec::Vec;
 use berkit::Mode;
@@ -88,6 +89,25 @@ impl PublicKeyInfo {
     ///
     /// [`KeyError::Invalid`] if `key` is not [`CurveKind::public_len`] octets.
     pub fn from_curve(kind: CurveKind, key: &[u8]) -> Result<Self, KeyError> {
+        if key.len() != kind.public_len() {
+            return Err(KeyError::Invalid(
+                "public key has the wrong length for its algorithm",
+            ));
+        }
+        Ok(Self {
+            algorithm_oid: kind.oid().to_vec(),
+            parameters: None,
+            key_bits: key.to_vec(),
+        })
+    }
+
+    /// The ML-DSA, ML-KEM or SLH-DSA key of `kind` with no parameters (RFC 9881 §2¶8, RFC 9935 §3¶6, RFC 9909 §3¶11)
+    /// and `key` as the key bits (the raw key, RFC 9881 §4¶6).
+    ///
+    /// # Errors
+    ///
+    /// [`KeyError::Invalid`] if `key` is not [`PqKind::public_len`] octets.
+    pub fn from_pq(kind: PqKind, key: &[u8]) -> Result<Self, KeyError> {
         if key.len() != kind.public_len() {
             return Err(KeyError::Invalid(
                 "public key has the wrong length for its algorithm",

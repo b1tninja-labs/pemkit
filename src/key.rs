@@ -23,6 +23,7 @@ use crate::error::{KeyError, PemError};
 use crate::label::Label;
 use crate::oids;
 use crate::pem;
+use crate::pq::{PqKind, PqPrivate, PqSecret};
 use crate::zeroize::zeroize_vec;
 use alloc::vec::Vec;
 use core::fmt;
@@ -212,6 +213,9 @@ pub enum PrivateKey {
     Ec(EcPrivate),
     /// `id-Ed25519`, `id-Ed448`, `id-X25519` or `id-X448` (RFC 8410).
     Curve(CurvePrivate),
+    /// `id-ml-dsa-*`, `id-alg-ml-kem-*` and the SLH-DSA identifiers (RFC 9881, RFC 9935, RFC 9909): see [`crate::pq`].
+    /// These loaded as [`PrivateKey::Other`] before the module existed.
+    Pq(PqPrivate),
     /// Any other PKCS #8 algorithm.
     Other(OtherPrivate),
 }
@@ -281,6 +285,7 @@ pub fn parse_pem_all(text: &str, opts: Options) -> Result<Vec<PrivateKey>, KeyEr
 /// [`KeyError::Encrypted`] if the structure is an `EncryptedPrivateKeyInfo`, [`KeyError::Unsupported`] for a
 /// version above 1, explicit or implicit EC parameters and multi-prime RSA, [`KeyError::Invalid`] and
 /// [`KeyError::Der`] for malformed input.
+#[allow(clippy::too_many_lines)]
 pub fn parse_pkcs8(data: &[u8], enc: Encoding) -> Result<PrivateKey, KeyError> {
     let mode = enc.mode();
     let top = der::parse_exact(data, mode)?;
@@ -369,12 +374,73 @@ pub fn parse_pkcs8(data: &[u8], enc: Encoding) -> Result<PrivateKey, KeyError> {
             mode,
         )?));
     }
+    if let Some(kind) = PqKind::from_oid(alg_oid) {
+        if params.is_some() {
+            return Err(KeyError::Invalid(
+                "the parameters of a post-quantum algorithm must be absent",
+            ));
+        }
+        return Ok(PrivateKey::Pq(parse_pq_private_key(
+            kind,
+            inner.expose(),
+            public_key,
+            mode,
+        )?));
+    }
     Ok(PrivateKey::Other(OtherPrivate {
         algorithm_oid: alg_oid.to_vec(),
         parameters: params.map(|p| p.encoding().to_vec()),
         private_key: inner.expose().to_vec(),
         public_key: public_key.map(<[u8]>::to_vec),
     }))
+}
+
+/// The private key of a post-quantum algorithm inside the `privateKey` field: the `CHOICE` of RFC 9881 §6¶5 and
+/// RFC 9935 §6¶5 (the tag says which variant, never the length: RFC 9881 §6¶13), or for SLH-DSA the raw octets
+/// (RFC 9909 §7¶4). Every length is checked.
+fn parse_pq_private_key(
+    kind: PqKind,
+    inner: &[u8],
+    public_key: Option<&[u8]>,
+    mode: Mode,
+) -> Result<PqPrivate, KeyError> {
+    let secret = if kind.seed_len().is_none() {
+        PqSecret::Raw(inner.to_vec())
+    } else {
+        parse_pq_choice(inner, mode)?
+    };
+    let key = PqPrivate {
+        kind,
+        secret,
+        public_key: public_key.map(<[u8]>::to_vec),
+    };
+    key.validate()?;
+    Ok(key)
+}
+
+fn parse_pq_choice(inner: &[u8], mode: Mode) -> Result<PqSecret, KeyError> {
+    let t = der::parse_exact(inner, mode)?;
+    if t.tag() == der::ctx_primitive(0) {
+        Ok(PqSecret::Seed(t.content().to_vec()))
+    } else if der::is_universal_octet_string(&t) {
+        let e = der::octet_string(&t, mode, "expandedKey is not an OCTET STRING")?;
+        Ok(PqSecret::Expanded(e.expose().to_vec()))
+    } else if t.tag() == der::SEQUENCE {
+        let kids = der::sequence(&t, "both is not a SEQUENCE")?;
+        let [seed, expanded] = kids.as_slice() else {
+            return Err(KeyError::Invalid("both needs a seed and an expandedKey"));
+        };
+        let seed = der::octet_string(seed, mode, "seed is not an OCTET STRING")?;
+        let expanded = der::octet_string(expanded, mode, "expandedKey is not an OCTET STRING")?;
+        Ok(PqSecret::Both {
+            seed: seed.expose().to_vec(),
+            expanded: expanded.expose().to_vec(),
+        })
+    } else {
+        Err(KeyError::Invalid(
+            "the post-quantum private key is none of seed, expandedKey and both",
+        ))
+    }
 }
 
 /// The `CurvePrivateKey` (RFC 8410 §7¶5, ¶6) inside the `privateKey` field, and the optional public key octets.

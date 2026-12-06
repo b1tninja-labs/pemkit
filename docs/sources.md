@@ -56,3 +56,13 @@ Nothing here quotes a specification at length. Status was confirmed with `rfc_in
 | The `RSA PUBLIC KEY` PEM label | `Label::RsaPublicKey`, `spki::parse_rsa_public` | **Unverified.** OpenSSL convention for a bare PKCS #1 `RSAPublicKey`; RFC 8017 A.1.1 gives the structure and no read RFC names the label (RFC 7468 §4 lists the standard labels and this is not one) |
 | OpenSSL's legacy key derivation for `Proc-Type: 4,ENCRYPTED` blocks (`EVP_BytesToKey`, MD5, the first 8 octets of the IV as salt) and its `AES-128-CBC` and `DES-EDE3-CBC` `DEK-Info` names | `docs/notes/decryption.md` only | **Not an RFC.** RFC 1423 names only `DES-CBC` (and `DES-EDE` for key encryption). The derivation was checked once against the oracle on `tests/data/p256.legacyenc.pem` (`docs/notes/decryption.md`), by running OpenSSL, not by a test of this repository | **Built 2026-12-05** in `extras/pemkit-crypt/src/legacy.rs`: the key lines `openssl enc -aes-<n>-cbc -md md5 -k <pw> -S <salt> -P` printed are the known answers of `vectors::evp_bytes_to_key_matches_what_openssl_printed`, and the files `openssl rsa -aes128|-aes192|-aes256 -traditional` and `openssl ec -aes256` wrote decrypt to the plain keys. Still **not an RFC** |
 | The NIST curve order sizes (FIPS 186) | Would give the expected scalar length per curve | **Not consulted.** `parse_ec_sec1` does not check the scalar length against the curve; RFC 5915 §3¶4 gives only the formula |
+
+## Read for the post-quantum private keys (2026-12-06)
+
+| Source | What was read | Used for |
+|---|---|---|
+| RFC 9881 (current; 2 verified errata, Appendix A only) | §2 lines 114-153, §4 lines 242-318, §6 lines 358-470 (the `CHOICE`: seed `[0]` 32, expandedKey 2560/4032/4896, both; ¶13 the tag, not the length, says which), Appendix B lines 874-906, Appendix C.1.1.1 lines 912-960 (the ML-DSA-44 seed-only PEM, a test vector) | ML-DSA keys |
+| RFC 9935 (current; 2 errata on file, 0 verified) | §3 lines 116-154, §4 lines 155-224, §6 lines 234-351 (seed 64, expandedKey 1632/2400/3168), §7, §8 lines 352-403 (the seed consistency check is for the cryptography), Appendix B Table 1 | ML-KEM keys |
+| RFC 9909 (current; 2 errata on file, 0 verified) | §3 lines 148-253 (identifiers), §5 lines 332-557 (`PK.seed \| PK.root`, 2n), §7 lines 593-642 (private key `SK.seed \| SK.prf \| PK.seed \| PK.root`, 4n, in the `privateKey` OCTET STRING with no ASN.1 wrapping) | SLH-DSA keys |
+
+Unread: RFC 9881 Appendix C examples beyond C.1.1.1, RFC 9935 Appendix C, RFC 9909 Appendix C (only the OpenSSL fixtures cover those).

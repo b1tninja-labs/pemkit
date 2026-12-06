@@ -71,3 +71,17 @@ cross-checks beyond the RFC vectors, which are the primary evidence.
 RFC 6070's 16 777 216 iteration vector (`vectors::pbkdf2_hmac_sha1_rfc_6070_sixteen_million_iterations`, `#[ignore]`d for the debug
 test run) was run once with `cargo test --release -- --ignored`: passed, 3.3 s for the test body.
 
+## Post-quantum fixtures (2026-12-06)
+
+Git's OpenSSL 3.5.6 again; throwaway keys, generated once into a scratch directory and copied to `tests/data`. No test runs OpenSSL.
+
+| File | Command |
+|---|---|
+| `mldsa{44,65,87}.both.pk8.pem` | `openssl genpkey -algorithm ML-DSA-<n> -provparam ml-dsa.output_formats=seed-priv` |
+| `mldsa{44,65,87}.seed.pk8.pem`, `.expanded.pk8.pem` | `openssl pkey -in <the .both file> -provparam ml-dsa.output_formats=seed-only` and `priv-only`: the same key in the other two variants |
+| `mlkem{512,768,1024}.{both,seed,expanded}.pk8.pem` | the same with `ML-KEM-<n>` and `ml-kem.output_formats` |
+| `slhdsa-{sha2,shake}-{128,192,256}{s,f}.pk8.pem` | `openssl genpkey -algorithm SLH-DSA-<name>` |
+| `mldsa*.pub.pem`, `mlkem*.pub.pem`, `slhdsa-*.pub.pem` | `openssl pkey -in <the private file> -pubout` |
+
+OpenSSL writes version 0 packages with no `publicKey`; the version 1 path is tested with hand-built packages. The RFC 9881 C.1.1.1 key is
+specification text (`tests/pq.rs`), not an oracle.

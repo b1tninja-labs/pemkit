@@ -15,6 +15,7 @@ use crate::key::{CurvePrivate, EcPrivate, OtherPrivate, PrivateKey, RsaPrivate};
 use crate::label::Label;
 use crate::oids;
 use crate::pem;
+use crate::pq::{PqPrivate, PqSecret};
 use crate::zeroize::Secret;
 use alloc::string::String;
 use berkit::Mode;
@@ -121,6 +122,31 @@ fn curve_parts(k: &CurvePrivate) -> Result<Parts<'_>, KeyError> {
     ))
 }
 
+/// The pieces of a PKCS #8 package for a post-quantum key: no `parameters` (RFC 9881 §2¶8, RFC 9935 §3¶6, RFC 9909
+/// §3¶11), the `CHOICE` of RFC 9881 §6¶5 (seed `[0]` implicit, `expandedKey` OCTET STRING, `both` SEQUENCE) or the raw
+/// SLH-DSA octets, and version 1 when a public key is present.
+fn pq_parts(k: &PqPrivate) -> Result<Parts<'_>, KeyError> {
+    k.validate()?;
+    let octets = |v: &[u8]| der::wrap(&der::OCTET_STRING, v);
+    let inner = match &k.secret {
+        PqSecret::Seed(s) => der::wrap(&der::ctx_primitive(0), s),
+        PqSecret::Expanded(e) => octets(e),
+        PqSecret::Both { seed, expanded } => {
+            let mut body = octets(seed);
+            body.0.extend_from_slice(&octets(expanded).0);
+            der::wrap(&der::SEQUENCE, &body.0)
+        }
+        PqSecret::Raw(r) => Buf(r.clone()),
+    };
+    Ok((
+        u64::from(k.public_key.is_some()),
+        k.kind.oid(),
+        None,
+        inner,
+        k.public_key.as_deref(),
+    ))
+}
+
 /// A PKCS #8 `PrivateKeyInfo` (RFC 5958 §2), version 0, or version 1 when an [`OtherPrivate`] has a public key.
 ///
 /// RSA gets `rsaEncryption` with NULL parameters (RFC 8017 A.1¶2); EC gets `id-ecPublicKey` with the curve as
@@ -151,6 +177,7 @@ pub fn pkcs8(key: &PrivateKey) -> Result<Secret, KeyError> {
             None,
         ),
         PrivateKey::Curve(k) => curve_parts(k)?,
+        PrivateKey::Pq(k) => pq_parts(k)?,
         PrivateKey::Other(OtherPrivate {
             algorithm_oid,
             parameters,
