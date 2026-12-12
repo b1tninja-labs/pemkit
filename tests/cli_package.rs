@@ -95,7 +95,7 @@ fn the_cli_is_a_detached_package_over_first_party_paths_only() {
         "cargo doc --no-deps",
         "RUSTDOCFLAGS: -D warnings",
         "dtolnay/rust-toolchain@1.85",
-        "cargo build",
+        "cargo +1.85 build",
     ] {
         assert!(job.contains(needle), "the cli job lacks `{needle}`");
     }
