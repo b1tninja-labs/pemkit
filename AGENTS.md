@@ -40,7 +40,7 @@ beside it (a clone of `b1tninja-labs/berkit` or a junction). CI checks `pemkit` 
 workspace and runs cargo with `working-directory: pemkit` (`docs/notes/dependencies.md`).
 
 The extra also needs **`tlskit` checked out beside this repository** (`D:/code/tlskit`; a worktree needs a `tlskit` directory
-or junction beside it, as for `berkit`), and `cryptokit` beside that, which `tlskit` depends on. The core needs neither.
+or junction beside it, as for `berkit`). The core does not.
 
 ## Invariants
 

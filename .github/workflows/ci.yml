@@ -67,7 +67,7 @@ jobs:
       - run: cargo build
       - run: cargo test
   # The decryption extra: a separate package (own empty [workspace] table) that depends on pemkit, tlskit and berkit by
-  # relative path (and tlskit on cryptokit), so the repositories are checked out side by side. All are public: no token.
+  # relative path, so the three repositories are checked out side by side. All three are public: no token.
   extras:
     runs-on: ubuntu-latest
     steps:
@@ -82,10 +82,6 @@ jobs:
         with:
           repository: b1tninja-labs/tlskit
           path: tlskit
-      - uses: actions/checkout@v4
-        with:
-          repository: b1tninja-labs/cryptokit
-          path: cryptokit
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -119,10 +115,6 @@ jobs:
         with:
           repository: b1tninja-labs/tlskit
           path: tlskit
-      - uses: actions/checkout@v4
-        with:
-          repository: b1tninja-labs/cryptokit
-          path: cryptokit
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
